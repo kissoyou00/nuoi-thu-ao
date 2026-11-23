@@ -920,6 +920,29 @@ SPECIES.push(
 const HANH = { 'Điện': 'Kim', 'Pha lê': 'Kim', 'Vũ trụ': 'Kim', 'Cỏ': 'Mộc', 'Rừng': 'Mộc', 'Nấm': 'Mộc', 'Bọ': 'Mộc', 'Tiên': 'Mộc',
   'Nước': 'Thủy', 'Biển sâu': 'Thủy', 'Băng': 'Thủy', 'Lửa': 'Hỏa', 'Rồng': 'Hỏa', 'Đất': 'Thổ', 'Đá': 'Thổ', 'Gió': 'Thổ', 'Ma': 'Thổ', 'Thánh': 'Thổ' };
 const HANH_BEATS = { Kim: 'Mộc', 'Mộc': 'Thổ', 'Thổ': 'Thủy', 'Thủy': 'Hỏa', 'Hỏa': 'Kim' };
+/* ---------- Bé Bông: three mythic plush dolls in animal hoods (the game's own design, added November 2026) ----------
+   They are drawn by drawDoll (23b), not with the usual body parts: `doll` names the look in DOLL_LOOK. Five stages like the
+   other mythic pets; the glow grows with them (stars from the 3rd stage, a halo from the 4th, wings of light at the last). */
+SPECIES.push(
+  { id: 'bbmeo', rarity: 'mythic', type: 'Gió', doll: 'meo', col: '#cdb8ff', acc: '#9f86e8', belly: '#f4eeff', iris: '#7b5cd6', stages: [
+    { name: 'Bé Mây Mèo Con', R: 64 },
+    { name: 'Bé Mây Mèo', R: 88, extras: ['acc'] },
+    { name: 'Mây Mèo Lấp Lánh', R: 104, extras: ['acc', 'stars'] },
+    { name: 'Mây Mèo Tinh Tú', R: 120, extras: ['acc', 'stars', 'halo'] },
+    { name: 'Mây Mèo Thần Mộng', R: 136, extras: ['acc', 'stars', 'halo', 'wings'] } ] },
+  { id: 'bbtho', rarity: 'mythic', type: 'Tiên', doll: 'tho', col: '#ffb3c8', acc: '#f0709a', belly: '#fff0f4', iris: '#d6336c', stages: [
+    { name: 'Bé Dâu Thỏ Con', R: 64 },
+    { name: 'Bé Dâu Thỏ', R: 88, extras: ['acc'] },
+    { name: 'Dâu Thỏ Lấp Lánh', R: 104, extras: ['acc', 'stars'] },
+    { name: 'Dâu Thỏ Vườn Hoa', R: 120, extras: ['acc', 'stars', 'halo'] },
+    { name: 'Dâu Thỏ Tiên Nữ', R: 136, extras: ['acc', 'stars', 'halo', 'wings'] } ] },
+  { id: 'bbrong', rarity: 'mythic', type: 'Rồng', doll: 'rong', col: '#a6f0d0', acc: '#3fc59a', belly: '#fffbe0', iris: '#1c8a66', stages: [
+    { name: 'Bé Rồng Bạc Hà Con', R: 64 },
+    { name: 'Bé Bạc Hà Rồng', R: 88, extras: ['acc'] },
+    { name: 'Rồng Bạc Hà Lấp Lánh', R: 104, extras: ['acc', 'stars'] },
+    { name: 'Rồng Ngọc Bạc Hà', R: 120, extras: ['acc', 'stars', 'halo'] },
+    { name: 'Thần Long Bạc Hà', R: 136, extras: ['acc', 'stars', 'halo', 'wings'] } ] },
+);
 /* ---------- things the pet can tell you ---------- */
 const FORTUNE = {
   'Công việc': [
@@ -6797,6 +6820,180 @@ function drawMarksMore(part, marks, r, R, col, acc, fx, fy) {
     ctx.beginPath(); for (let k = 0; k <= 16; k++) { const a = k / 16 * TAU, rr2 = R * (k % 2 ? 0.29 : 0.36); ctx.lineTo(r.x + Math.cos(a) * rr2, r.y + Math.sin(a) * rr2); } ctx.stroke();
   }
 }
+/* ---------- drawing the Bé Bông dolls (species with `doll`, 02b) ----------
+   Drawn in their own units (feet at y 0, hood centre at y -250, about 375 tall) and scaled to the pet's size. They walk,
+   swing their arms, tilt their head on the ear spring, turn (face slides sideways, only the hood's back from behind), blink,
+   look around and show the pet's mood. Being mythic they glow: a pulsing light round them, a glowing hood edge and sparkles,
+   plus stars, a halo and wings of light at the later stages. Called from drawCreature (24) instead of the usual parts. */
+const DOLL_LOOK = {
+  meo: { hood: ['#d9c6ff', '#9f86e8'], suit: ['#cdb8ff', '#8d72d8'], belly: '#f4eeff', paw: '#ffd6e6', eye: '#7b5cd6', hair: '#8a5a44', glow: '#c9b3ff',
+    top(cx, hy, R) { for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * R * 0.35, hy - R * 0.7); ctx.lineTo(cx + sd * R * 0.95, hy - R * 1.2); ctx.lineTo(cx + sd * R * 0.9, hy - R * 0.3); ctx.closePath(); ctx.fillStyle = '#9f86e8'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx + sd * R * 0.48, hy - R * 0.68); ctx.lineTo(cx + sd * R * 0.86, hy - R * 1.02); ctx.lineTo(cx + sd * R * 0.82, hy - R * 0.45); ctx.closePath(); ctx.fillStyle = '#ffc2dc'; ctx.fill(); } },
+    hoodMark(cx, hy, R) { [[-0.15, -0.72, 26], [0.12, -0.78, 22], [0.32, -0.66, 18]].forEach(([a, b, r]) => ell(cx + a * R, hy + b * R, r, r * 0.8, '#ffffff')); },
+    front(cx, hy, R) { starPath(cx + R * 0.62, hy - R * 0.55, 12, 0.45); ctx.fillStyle = '#ffd43b'; ctx.fill(); },
+    bellyMark(x, y) { ell(x - 10, y, 16, 12, '#ffffff'); ell(x + 10, y - 4, 18, 14, '#ffffff'); ell(x + 2, y + 6, 22, 10, '#ffffff'); },
+    tail(cx, gy, t) { const w = Math.sin(t * 3) * 14; ctx.strokeStyle = '#8d72d8'; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(cx + 60, gy - 50); ctx.quadraticCurveTo(cx + 150, gy - 60, cx + 130 + w, gy - 140); ctx.stroke(); ell(cx + 130 + w, gy - 146, 14, 14, '#ffffff'); },
+    acc(cx, gy) { const y = gy - 152; ctx.strokeStyle = '#ff8fb8'; ctx.lineWidth = 9; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(cx, y, 62, 12, 0, 0.1, Math.PI - 0.1); ctx.stroke();
+      ell(cx, y + 20, 13, 13, dlRad(cx, y + 20, 13, '#fff3bf', '#f59f00')); ell(cx, y + 27, 2.5, 2.5, '#8a5a00'); ell(cx - 4, y + 15, 3.5, 2.5, '#ffffff'); } },
+  tho: { hood: ['#ffc4d6', '#f0709a'], suit: ['#ffb3c8', '#e85a86'], belly: '#fff0f4', paw: '#ffffff', eye: '#d6336c', hair: '#c97b4a', glow: '#ffb3d1',
+    top(cx, hy, R, t) { for (const sd of [-1, 1]) { ctx.save(); ctx.translate(cx + sd * R * 0.42, hy - R * 0.7); ctx.rotate(sd * (0.28 + Math.sin(t * 2.4 + sd) * 0.06)); ell(0, -R * 0.55, R * 0.24, R * 0.62, '#f0709a'); ell(0, -R * 0.5, R * 0.13, R * 0.48, '#ffe0ea'); ctx.restore(); } },
+    hoodMark(cx, hy, R) { for (let i = 0; i < 12; i++) { const a = Math.PI * (1.1 + i * 0.07), r = R * (0.82 + (i % 2) * 0.06); ell(cx + Math.cos(a) * r, hy + Math.sin(a) * r * 0.95, 3.5, 5, '#fff3bf', a); } },
+    front(cx, hy, R) { ell(cx - 6, hy - R * 1.02, 20, 11, '#51cf66', -0.4); ell(cx + 14, hy - R * 1.0, 18, 10, '#40c057', 0.5); ell(cx + 4, hy - R * 0.98, 5, 5, '#2f9e44'); },
+    bellyMark(x, y) { heartPath(x, y + 4, 22); ctx.fillStyle = '#ff8fab'; ctx.fill(); },
+    tail(cx, gy) { for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; ell(cx + 82 + Math.cos(a) * 20, gy - 46 + Math.sin(a) * 20, 4, 4, '#ffffff'); } ell(cx + 82, gy - 46, 20, 20, '#ffffff'); },
+    acc(cx, gy) { ctx.strokeStyle = '#2f9e44'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(cx - 60, gy - 150); ctx.quadraticCurveTo(cx, gy - 80, cx + 78, gy - 60); ctx.stroke();
+      const bx = cx + 82, by = gy - 52; ctx.beginPath(); ctx.moveTo(bx - 26, by - 14); ctx.quadraticCurveTo(bx - 28, by + 26, bx, by + 32); ctx.quadraticCurveTo(bx + 28, by + 26, bx + 26, by - 14); ctx.closePath();
+      ctx.fillStyle = dlRad(bx, by + 6, 30, '#ff8787', '#e03131'); ctx.fill();
+      for (let i = 0; i < 8; i++) ell(bx - 16 + (i % 4) * 11, by - 2 + Math.floor(i / 4) * 14 + (i % 2) * 4, 2, 3, '#fff3bf');
+      ell(bx - 10, by - 16, 12, 6, '#51cf66', -0.3); ell(bx + 10, by - 16, 12, 6, '#40c057', 0.3); } },
+  rong: { hood: ['#b8f5dc', '#3fc59a'], suit: ['#a6f0d0', '#2fb386'], belly: '#fffbe0', paw: '#e6fff4', eye: '#1c8a66', hair: '#6b4a3a', glow: '#8ff0cf',
+    top(cx, hy, R) { [-0.5, -0.17, 0.17, 0.5].forEach((k, i) => { const a = -Math.PI / 2 + k; ctx.save(); ctx.translate(cx + Math.cos(a) * R * 1.1, hy + Math.sin(a) * R * 1.05); ctx.rotate(k);
+      ctx.beginPath(); ctx.moveTo(-18, 6); ctx.quadraticCurveTo(0, -52 - (i % 3 === 1 ? 8 : 0), 18, 6); ctx.closePath(); ctx.fillStyle = '#ffd43b'; ctx.fill(); ctx.restore(); }); },
+    hoodMark(cx, hy, R) { [[-0.55, -0.45], [0.5, -0.5], [-0.25, -0.8], [0.62, -0.1]].forEach(([a, b]) => ell(cx + a * R, hy + b * R, 11, 9, '#2fb386')); },
+    bellyMark(x, y) { ctx.strokeStyle = '#f2d36b'; ctx.lineWidth = 4; for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(x - 30, y + i * 16); ctx.quadraticCurveTo(x, y + i * 16 + 6, x + 30, y + i * 16); ctx.stroke(); } },
+    tail(cx, gy, t) { const w = Math.sin(t * 2.5) * 10; ctx.fillStyle = '#2fb386'; ctx.beginPath(); ctx.moveTo(cx + 50, gy - 40); ctx.quadraticCurveTo(cx + 150, gy - 30, cx + 175, gy - 92 + w); ctx.quadraticCurveTo(cx + 120, gy - 60, cx + 55, gy - 92); ctx.closePath(); ctx.fill();
+      [[cx + 120, gy - 62], [cx + 150, gy - 72 + w * 0.5]].forEach(([x, y]) => { ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.lineTo(x, y - 18); ctx.lineTo(x + 8, y); ctx.closePath(); ctx.fillStyle = '#ffd43b'; ctx.fill(); }); },
+    acc(cx, gy) { const y = gy - 150; ctx.fillStyle = '#ff922b'; ctx.beginPath(); ctx.moveTo(cx - 64, y - 6); ctx.quadraticCurveTo(cx, y + 14, cx + 64, y - 6); ctx.lineTo(cx + 8, y + 52); ctx.lineTo(cx - 8, y + 52); ctx.closePath(); ctx.fill();
+      [[-30, 6], [0, 20], [26, 6], [-6, 38]].forEach(([dx, dy]) => ell(cx + dx, y + dy, 4, 4, '#fff3bf')); ell(cx + 52, y - 4, 10, 8, '#e8590c'); } },
+};
+const DOLL_H = 375, DOLL_FACE = 1.13;
+const dlRad = (x, y, r, a, b) => { const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r * 1.05); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+function dlFluff(x, y, rx, ry, col, n) { for (let i = 0; i < n; i++) { const a = i / n * TAU; ell(x + Math.cos(a) * rx, y + Math.sin(a) * ry, rx * 0.16, ry * 0.16, col); } }
+// short soft strokes for the plush pile, always in the same places (a seeded list per doll)
+function dlFur(rnd, cx, cy, r0, r1, ry, col, n, skip) {
+  ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * TAU, r = r0 + rnd() * (r1 - r0), x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * ry, tt = a + Math.PI / 2 + (rnd() - 0.5) * 0.8, l = 5 + rnd() * 5;
+    if (skip && skip(x, y)) continue;
+    ctx.moveTo(x, y); ctx.quadraticCurveTo(x + Math.cos(tt) * l * 0.6, y + Math.sin(tt) * l * 0.6 - 2, x + Math.cos(tt) * l, y + Math.sin(tt) * l);
+  }
+  ctx.stroke();
+}
+const dlStitch = (fn, col, w = 2.5) => { ctx.save(); ctx.setLineDash([7, 6]); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); fn(); ctx.stroke(); ctx.restore(); };
+const dlPads = (x, y, s, col) => { ell(x, y + s * 0.25, s * 0.5, s * 0.38, col); [-0.42, 0, 0.42].forEach(k => ell(x + k * s, y - s * 0.32, s * 0.17, s * 0.15, col)); };
+
+function drawDoll(o) {
+  const { x, R, t, md, look = 0, dir, asleep, hop = 0, sp, def } = o, L = DOLL_LOOK[sp.doll], ex = def.extras || [], has = k => ex.includes(k);
+  const gy = (o.gy != null ? o.gy : o.cy + o.ry) - hop, k = R * 1.95 / DOLL_H, fwd = dir || 1;
+  const yaw = POSE.yaw || 0, yS = Math.sin(yaw), yC = Math.cos(yaw), back = yC < -0.25, walk = POSE.stride * Math.sin(POSE.step), stage = ex.length;
+  // where the face is on screen, for the glasses, scarf and the speech bubble (drawWear, 15)
+  const eyeY = gy + (-250 + 24 * DOLL_FACE + 22 * (1 - DOLL_FACE)) * k;
+  faceAt = { x: x + (back ? 0 : yS * 28 * k * fwd), y: eyeY + R * 0.08, R, back, sq: 0.62 + 0.38 * Math.max(0, yC) };
+  ctx.save(); ctx.translate(x, gy); ctx.scale(k * fwd, k);
+  const cx = 0, hy = -250, HR = 112, dark = shade(L.hood[1], -0.25), pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+  let seed = sp.id.length * 977 + 13; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  /* ---- the glow behind: light round the doll, wings of light, a halo ---- */
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gr = ctx.createRadialGradient(0, -190, 40, 0, -190, 300 + stage * 25);
+  gr.addColorStop(0, rgba(L.glow, 0.32 + pulse * 0.12)); gr.addColorStop(1, rgba(L.glow, 0)); ctx.fillStyle = gr; ctx.fillRect(-420, -560, 840, 640);
+  ctx.restore();
+  if (has('wings')) for (const sd of [-1, 1]) {
+    ctx.save(); ctx.translate(sd * 60, -170); ctx.rotate(sd * (-0.35 - Math.sin(t * 4) * 0.18)); ctx.globalAlpha *= 0.75;
+    const wg = ctx.createLinearGradient(0, 0, sd * 220, -180); wg.addColorStop(0, rgba('#ffffff', 0.9)); wg.addColorStop(1, rgba(L.glow, 0.25));
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(sd * 80, -200, sd * 230, -210, sd * 250, -120); ctx.bezierCurveTo(sd * 200, -60, sd * 140, -10, 0, 0); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 10); ctx.bezierCurveTo(sd * 90, 10, sd * 190, 0, sd * 200, 60); ctx.bezierCurveTo(sd * 130, 70, sd * 60, 50, 0, 10); ctx.fill();
+    ctx.restore();
+  }
+  if (L.tail && !back) L.tail(cx, 0, t);
+  /* ---- feet (stepping when it walks) ---- */
+  for (const sd of [-1, 1]) {
+    const lift = Math.max(0, sd * walk) * 16, fx = cx + sd * 44, fy = -lift;
+    ell(fx, fy - 18, 36, 25, L.suit[1]); ell(fx, fy - 25, 29, 15, shade(L.suit[0], 0.18));
+    if (!back) { ell(fx, fy - 10, 22, 11, L.paw); dlPads(fx, fy - 12, 14, shade(L.paw, -0.18)); }
+  }
+  /* ---- body: plush suit, fur, sewn-on belly patch ---- */
+  ell(cx, -82, 94, 80, dlRad(cx, -82, 94, L.suit[0], L.suit[1]));
+  dlFur(rnd, cx, -82, 40, 90, 0.85, 'rgba(255,255,255,.22)', 60, (px, py) => !back && Math.hypot((px - cx) / 54, (py + 70) / 48) < 1.05);
+  if (!back) {
+    ell(cx, -70, 54, 48, L.belly); dlStitch(() => ctx.ellipse(cx, -70, 48, 42, 0, 0, TAU), shade(L.belly, -0.18), 2);
+    if (L.bellyMark) L.bellyMark(cx, -70);
+  }
+  /* ---- arms: swinging with the walk; the right one waves or holds an item ---- */
+  const wave = POSE.wave || 0, held = (o.wear || {}).hand; let paw = [118, -64];
+  for (const sd of [-1, 1]) {
+    // negative turns the right arm up and out, positive the left one
+    const a = walk * 0.35 * sd - (sd === 1 ? wave * 1.6 + (held ? 0.4 : 0) : 0);
+    if (sd === 1) paw = [70 + Math.cos(a) * 48 - Math.sin(a) * 58, -122 + Math.sin(a) * 48 + Math.cos(a) * 58];
+    ctx.save(); ctx.translate(cx + sd * 70, -122); ctx.rotate(a);
+    ell(sd * 18, 30, 31, 44, L.suit[1], sd * 0.5);
+    if (!back) { ell(sd * 30, 58, 21, 17, L.paw); dlPads(sd * 30, 59, 11, shade(L.paw, -0.18)); }
+    ctx.restore();
+  }
+  ell(cx, -150, 80, 22, 'rgba(40,20,50,.18)');
+  if (has('acc') && !back) L.acc(cx, 0);
+  /* ---- the head: tilts on the ear spring ---- */
+  ctx.save(); ctx.translate(0, -150); ctx.rotate((POSE.ear || 0) * 0.12 + walk * 0.04); ctx.translate(0, 150);
+  L.top(cx, hy, HR, t);
+  dlFluff(cx, hy, HR, HR * 0.95, L.hood[1], 30);
+  // the glowing edge of the hood
+  ctx.save(); ctx.shadowColor = L.glow; ctx.shadowBlur = 26 + pulse * 18;
+  ell(cx, hy, HR, HR * 0.95, dlRad(cx, hy, HR, L.hood[0], L.hood[1])); ctx.restore();
+  const fsx = back ? 0 : yS * 28, fk = 0.62 + 0.38 * Math.max(0, yC);
+  const inFace = (px, py) => !back && Math.hypot((px - cx - fsx) / (HR * 0.78 * DOLL_FACE * fk), (py - hy - 18) / (HR * 0.72 * DOLL_FACE)) < 1;
+  dlFur(rnd, cx, hy, HR * 0.55, HR, 0.95, 'rgba(255,255,255,.3)', 120, inFace);
+  dlFur(rnd, cx, hy, HR * 0.7, HR, 0.95, 'rgba(40,20,60,.13)', 70, inFace);
+  ctx.save(); ctx.globalAlpha *= 0.5; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.ellipse(cx, hy, HR * 0.9, HR * 0.85, 0, Math.PI * 1.08, Math.PI * 1.42); ctx.stroke(); ctx.restore();
+  if (L.hoodMark) L.hoodMark(cx, hy, HR);
+  if (back) dlStitch(() => { ctx.moveTo(cx, hy - HR * 0.9); ctx.lineTo(cx, hy + HR * 0.9); }, dark, 2.4);
+  else dollFace(L, cx + fsx, hy, HR, fk, t, md, asleep, look, o.lookY || 0, dark);
+  if (L.front) L.front(cx, hy, HR);
+  if (!back) {   // the sewn-on cloth tag
+    ctx.save(); ctx.translate(cx - HR * 0.95, hy + 30); ctx.rotate(-0.25); ctx.fillStyle = '#ffffff'; ctx.fillRect(-15, -11, 30, 22);
+    ctx.strokeStyle = L.hood[1]; ctx.lineWidth = 2; ctx.strokeRect(-15, -11, 30, 22); heartPath(0, 3, 8); ctx.fillStyle = L.hood[1]; ctx.fill(); ctx.restore();
+  }
+  if (has('halo')) { ctx.save(); ctx.shadowColor = '#ffe066'; ctx.shadowBlur = 20; ctx.strokeStyle = '#ffe066'; ctx.lineWidth = 9; ctx.beginPath(); ctx.ellipse(cx, hy - HR * 1.32 + Math.sin(t * 2) * 6, 66, 16, 0, 0, TAU); ctx.stroke(); ctx.restore(); }
+  ctx.restore();
+  /* ---- sparkles in front: a few always, a ring of stars from the 3rd stage ---- */
+  const n = 4 + (has('stars') ? 6 : 0);
+  for (let i = 0; i < n; i++) {
+    const a = t * 0.7 + i / n * TAU, r = 190 + (i % 2) * 40, px = Math.cos(a) * r, py = -190 + Math.sin(a) * r * 0.55, s = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7);
+    ctx.save(); ctx.globalAlpha *= 0.4 + s * 0.6; starPath(px, py, 8 + s * 8, 0.42); ctx.fillStyle = i % 3 ? '#fffbe6' : L.glow; ctx.fill(); ctx.restore();
+  }
+  ctx.restore();
+  if (held && !back) drawHeld(held, x + fwd * paw[0] * k, gy + paw[1] * k, R, t, 0);
+}
+// the face in its window: hair curls, eyes that blink, look and show the mood, cheeks, nose and mouth
+function dollFace(L, cx, hy, HR, fk, t, md, asleep, look, lookY, dark) {
+  ctx.save(); ctx.translate(cx, hy + 22); ctx.scale(DOLL_FACE * fk, DOLL_FACE); ctx.translate(-cx, -hy - 22);
+  ell(cx, hy + 18, HR * 0.73, HR * 0.67, shade(L.hood[1], -0.14));
+  dlStitch(() => ctx.ellipse(cx, hy + 18, HR * 0.79, HR * 0.73, 0, 0, TAU), dark, 2.4);
+  ell(cx, hy + 20, HR * 0.68, HR * 0.62, dlRad(cx, hy + 20, HR * 0.7, '#fff7f0', '#ffdcc9'));
+  [[-26, -18, 13], [-6, -24, 15], [16, -20, 13], [32, -12, 10]].forEach(([dx, dy, r]) => { ell(cx + dx, hy + dy, r, r * 0.8, L.hair); ell(cx + dx - 3, hy + dy - 3, r * 0.4, r * 0.25, 'rgba(255,255,255,.35)'); });
+  const shut = asleep || (t % 3.7) < 0.13 || md === 'content' || md === 'laugh' || md === 'yawn';
+  const lx = look * 5, ly = lookY * 4;
+  ctx.lineCap = 'round';
+  for (const sd of [-1, 1]) {
+    const ex = cx + sd * 31, ey = hy + 24;
+    if (shut || (md === 'wink' && sd === 1)) {   // closed: a smile-curve when happy, a sleepy curve otherwise
+      ctx.strokeStyle = '#2e1f35'; ctx.lineWidth = 4.5; ctx.beginPath();
+      if (asleep) ctx.arc(ex, ey - 2, 13, 0.2, Math.PI - 0.2); else ctx.arc(ex, ey + 8, 14, Math.PI + 0.3, -0.3);
+      ctx.stroke();
+    } else if (md === 'dizzy') {
+      ctx.strokeStyle = '#2e1f35'; ctx.lineWidth = 3.5; ctx.beginPath(); for (let a = 0; a < 12; a += 0.3) { const r = a * 1.4; ctx.lineTo(ex + Math.cos(a + t * 6) * r, ey + Math.sin(a + t * 6) * r); } ctx.stroke();
+    } else {
+      ell(ex, ey, 19, 22, '#2e1f35');
+      const ig = ctx.createLinearGradient(0, ey - 18, 0, ey + 18); ig.addColorStop(0, '#2e1f35'); ig.addColorStop(1, L.eye); ell(ex + lx * 0.4, ey + 3 + ly * 0.4, 15, 17, ig);
+      if (md === 'love') { heartPath(ex + lx, ey + 4 + ly, 12); ctx.fillStyle = '#ff4d8d'; ctx.fill(); }
+      else { ell(ex + lx * 0.6, ey + 9 + ly, 9, 6, shade(L.eye, 0.35)); ell(ex + lx, ey + 1 + ly, md === 'surprised' ? 4 : 6, md === 'surprised' ? 5 : 7, '#1b1020'); }
+      ell(ex - 6, ey - 8, 7, 8, '#ffffff'); ell(ex + 7, ey + 9, 3.5, 3.5, 'rgba(255,255,255,.85)');
+      starPath(ex + 6, ey - 4, 4, 0.45); ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fill();
+      ctx.strokeStyle = '#2e1f35'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.ellipse(ex, ey, 20, 23, 0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(ex + sd * 17, ey - 13); ctx.lineTo(ex + sd * 25, ey - 18); ctx.moveTo(ex + sd * 19, ey - 7); ctx.lineTo(ex + sd * 27, ey - 9); ctx.stroke();
+    }
+    if (md === 'angry' || md === 'sad') { ctx.strokeStyle = '#5a3a3a'; ctx.lineWidth = 4; ctx.beginPath(); const up = md === 'angry' ? 1 : -1; ctx.moveTo(ex - sd * 14, ey - 30 + up * 6); ctx.lineTo(ex + sd * 12, ey - 30 - up * 4); ctx.stroke(); }
+    ell(cx + sd * 52, hy + 54, 16, 9.5, md === 'love' ? 'rgba(255,90,140,.55)' : 'rgba(255,110,145,.38)');
+    [[-5, -2], [1, 2], [6, -3]].forEach(([dx, dy]) => ell(cx + sd * 52 + dx, hy + 54 + dy, 1.4, 1.4, 'rgba(255,255,255,.85)'));
+  }
+  if (md === 'sad') { ell(cx - 34, hy + 50 + (t * 30 % 20), 4, 6, '#74c0fc'); }
+  ell(cx, hy + 44, 4.5, 3.2, '#ff8fa3');
+  ctx.strokeStyle = '#7a3a4a'; ctx.lineWidth = 3.5; ctx.beginPath();
+  if (md === 'happy' || md === 'laugh' || md === 'love') { ctx.moveTo(cx - 12, hy + 50); ctx.quadraticCurveTo(cx, hy + 66, cx + 12, hy + 50); ctx.closePath(); ctx.fillStyle = '#e8597a'; ctx.fill(); }
+  else if (md === 'sad' || md === 'angry') { ctx.moveTo(cx - 9, hy + 58); ctx.quadraticCurveTo(cx, hy + 50, cx + 9, hy + 58); }
+  else if (md === 'surprised' || md === 'yawn') { ell(cx, hy + 56, 6, 8, '#7a3a4a'); }
+  else { ctx.moveTo(cx - 10, hy + 51); ctx.quadraticCurveTo(cx - 5, hy + 58, cx, hy + 52); ctx.quadraticCurveTo(cx + 5, hy + 58, cx + 10, hy + 51); }
+  ctx.stroke();
+  ctx.restore();
+}
 // chibi pets with feet stand on short legs: callers raise the body by this much and drawCreature fills the gap with legs
 function legLift(sp, def, R) {
   const shape = def.shape || sp.shape || 'round';
@@ -6808,6 +7005,7 @@ function drawCreature(o) {
   const { x, cy, R, gy, sp, def, t, md, look, dir, sick, asleep, hop = 0 } = o;
   let { rx, ry } = o;
   POSE = o.mo ? { ...POSE0, ...o.mo } : POSE0;
+  if (sp.doll) { drawDoll(o); return; }   // the Bé Bông plush dolls have their own drawing (23b)
   const fwd = dir || 1, wr = o.wear || {};   // what it wears on its body and holds (the rest is drawn by drawWear)
   // which way it faces (POSE.yaw): 0 towards us, ±π/2 sideways (+ = right), π away from us, showing its back
   const yaw = POSE.yaw || 0, yS = Math.sin(yaw), yC = Math.cos(yaw), back = yC < -0.25, faceSq = 0.62 + 0.38 * Math.max(0, yC);
@@ -7444,6 +7642,7 @@ const THEME_BY_SPECIES = {
   gautruc: 'rungtre', hac: 'rungtre', loc: 'rungtre',
   trau: 'dongluo', boru: 'dongluo', hoa: 'dongluo',
   chimlac: 'trongdong', phuong: 'trongdong', long: 'trongdong', ky: 'trongdong',
+  bbmeo: 'sky', bbtho: 'fairy', bbrong: 'rungtre',   // the Bé Bông dolls (02b)
 };
 const themeOf = sp => THEME_BY_SPECIES[sp.id] || THEME_BY_TYPE[sp.type] || 'meadow';
 const THEME_NAME = {
@@ -10680,7 +10879,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261119121957';
+  const BUILD = '20261123145156';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
