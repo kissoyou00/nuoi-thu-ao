@@ -5514,6 +5514,7 @@ const Net = {
     memChampsLoad();   // the memory game's record holders, pinned in the corner
     // friends who helped with my fruit tree: apply it, save it, then mark it seen
     if (ib.helps && ib.helps.length) { gardenHelped(ib.helps); await this.push(); try { await this.rpc('ack_helps'); } catch (e) {} }
+    Ref.check();   // invite-a-friend: a kept invite link, or the present once my pet has grown (19a)
     syncMode(true); if (panelKind === 'hood') renderPanel();
   },
   async logout() { await this.push(); try { await this.sb.auth.signOut(); } catch (e) {} localStorage.removeItem(OWNER_KEY); [KEY, META_KEY, DEX_KEY].forEach(k => localStorage.removeItem(k)); location.reload(); },
@@ -5696,6 +5697,89 @@ async function claimGifts() {
   } catch (e) { say(errText(e), 4000); }
   save(); renderSide(); syncMode(true);
 }
+/* ---------- inviting friends ("Rủ bạn cùng chơi") ----------
+   My invite link is the game's address with ?moi=<my name>. Someone who opens it keeps the name until they are signed in,
+   then their (new, under 3 days) account records me as the friend who brought them (set_referrer). When their pet grows to
+   its 2nd stage, their game asks claim_referral: I get 100 xu and the Đôi Bạn Thân pin as a gift, they get 50 xu and the pin.
+   A new player can also type the name in the neighbours panel. Server side: referrals table + functions in schema.sql. */
+SHOP.push({ id: 'bffpin', name: 'Huy hiệu Đôi Bạn Thân', slot: 'neck', tier: 9, ev: 'friend' });
+Object.assign(TEACHER_ART, {
+  bffpin() {
+    // a ribbon bow with a little gold pin holding two linked hearts, pink and blue
+    for (const sd of [-1, 1]) { ctx.fillStyle = '#ffd43b'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(sd * 30, -12); ctx.lineTo(sd * 30, 12); ctx.closePath(); ctx.fill(); }
+    rr(-8, -2, 16, 34, 3, '#f06595'); tri(-8, 32, 8, 32, 0, 24, '#ffd43b');
+    heartPath(-9, 16, 15); ctx.fillStyle = '#ff6b9e'; ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.5; ctx.stroke();
+    heartPath(9, 20, 15); ctx.fillStyle = '#4dabf7'; ctx.fill(); ctx.stroke();
+    ell(-13, 8, 3.5, 2.5, 'rgba(255,255,255,.7)', -0.5); ell(0, 0, 6, 6, '#ffd43b');
+  },
+});
+Object.assign(ACC_FX, { bffpin: t => { twinkle(-16, 4, 6, t, 0); twinkle(18, 10, 5, t, 2); } });
+Object.assign(NET_ERR, {
+  ref_too_late: 'Chỉ tài khoản mới tạo trong 3 ngày mới nhập được mã mời.', ref_already: 'Bạn đã nhập mã mời của một bạn rồi.',
+  set_referrer: 'Máy chủ chưa cập nhật tính năng rủ bạn (chủ game cần chạy lại file schema.sql).',
+});
+// opened from an invite link: keep the name for after sign-in, and tidy it from the address bar (other parts of the link stay)
+{
+  const q = new URLSearchParams(location.search), moi = q.get('moi');
+  if (moi) {
+    try { localStorage.setItem('thu-ao-moi', moi.toLowerCase().replace(/^@/, '')); } catch (e) {}
+    q.delete('moi'); try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } catch (e) {}
+  }
+}
+const Ref = {
+  info: null, loading: false, asking: false,
+  link() { return `${location.origin}${location.pathname}?moi=${Net.username}`; },
+  async load() {
+    if (!Net.online || this.loading) return; this.loading = true;
+    try { this.info = await Net.rpc('my_referrals'); } catch (e) { this.info = { old: true }; }   // (old server: no such function yet)
+    this.loading = false;
+  },
+  async use(code, fromLink) {
+    code = String(code || '').trim().replace(/^@/, '').toLowerCase(); if (!code) return;
+    try {
+      const who = await Net.rpc('set_referrer', { p_code: code });
+      say(`Bạn được @${who} rủ vào chơi! Nuôi bé lớn tới giai đoạn 2, cả hai bạn cùng nhận quà nhé.`, 6000); Sound.play('win');
+    } catch (e) { if (!fromLink) say(errText(e), 4000); }
+    await this.load(); if (panelKind === 'hood') renderPanel();
+  },
+  // each poll (19): use a kept invite link; once my pet has grown, ask for the present (after uploading, the server checks the save)
+  async check() {
+    await this.load(); const r = this.info; if (!r || r.old) return;
+    let kept = null; try { kept = localStorage.getItem('thu-ao-moi'); } catch (e) {}
+    if (kept) { try { localStorage.removeItem('thu-ao-moi'); } catch (e) {} if (r.can && kept !== Net.username) { await this.use(kept, true); return; } }
+    const s = state;
+    if (r.by && !r.done && !this.asking && s && s.hatched && s.alive && s.stageIdx >= 1) {
+      this.asking = true;
+      try { await Net.push(); const res = await Net.rpc('claim_referral'); if (res && res.inviter) this.reward(res.inviter); } catch (e) {}
+      this.asking = false; await this.load();
+    }
+  },
+  reward(inviter) {
+    giveCoins(50); const first = !meta.owned.includes('bffpin');
+    if (first) { meta.owned.push('bffpin'); gotItem('bffpin', 'gift'); }
+    saveMeta(); save(); Net.push(); renderSide(); Sound.play('win');
+    queueBanner({ title: 'Đôi Bạn Thân!', sub: `Bé lớn rồi: bạn nhận 50 xu${first ? ' và Huy hiệu Đôi Bạn Thân' : ''}, @${inviter} cũng có quà`, color: '#f06595', dur: 5500 });
+  },
+};
+// the "Rủ bạn cùng chơi" block in the neighbours panel (21)
+function refHtml() {
+  if (!Net.online) return '';
+  const r = Ref.info; if (!r && !Ref.loading) Ref.load().then(() => { if (panelKind === 'hood') renderPanel(); });
+  const fr = r && r.friends || [];
+  return `<div class="p-sec">🤝 Rủ bạn cùng chơi</div>
+    <p>Gửi link này cho bạn bè. Khi bé thú của bạn ấy lớn tới giai đoạn 2: bạn nhận <b>100 xu</b>, bạn ấy nhận <b>50 xu</b>, và cả hai cùng có <b>Huy hiệu Đôi Bạn Thân</b>.</p>
+    <div class="p-row"><input class="p-input" id="refLink" value="${esc(Ref.link())}" readonly><button class="p-btn" data-ref="copy">Sao chép</button>${navigator.share ? '<button class="p-btn alt" data-ref="share">Gửi</button>' : ''}</div>
+    ${fr.length ? `<p>Bạn đã rủ: ${fr.map(f => `<b>@${esc(f.u)}</b> ${f.ok ? '✅' : '⏳'}`).join(' · ')}</p><p class="muted">✅ đã nhận quà · ⏳ bé của bạn ấy chưa lớn tới giai đoạn 2</p>` : ''}
+    ${r && r.by ? `<p class="muted">Bạn được <b>@${esc(r.by)}</b> rủ vào chơi. ${r.done ? 'Hai bạn đã nhận quà rồi.' : 'Nuôi bé lớn tới giai đoạn 2 để cả hai cùng nhận quà nhé!'}</p>`
+      : r && r.can ? `<div class="p-row"><input class="p-input" id="refCode" placeholder="Ai rủ bạn chơi? Nhập @tên" maxlength="20" autocapitalize="none" spellcheck="false"><button class="p-btn" data-ref="set">Nhập</button></div>` : ''}`;
+}
+$('panelBody').addEventListener('click', async e => {
+  const b = e.target.closest('[data-ref]'); if (!b || !state) return;
+  const k = b.dataset.ref;
+  if (k === 'copy') { const inp = $('refLink'); inp.select(); try { await navigator.clipboard.writeText(inp.value); } catch (er) { document.execCommand && document.execCommand('copy'); } b.textContent = 'Đã chép'; }
+  if (k === 'share') { try { await navigator.share({ title: 'Thú Ảo Bỏ Túi', text: `Vào nuôi thú ảo cùng mình nha! Nhà mình là @${Net.username}.`, url: Ref.link() }); } catch (er) {} }
+  if (k === 'set') { const v = $('refCode') && $('refCode').value; b.disabled = true; await Ref.use(v); }
+});
 /* ---------- live play: players online at the same moment (Supabase Realtime presence + broadcast, no tables) ----------
    lobby       everyone online, with where they are: the "who's online" list in the neighbours panel
    house-CODE  whoever is in that house right now (the owner at home and any visitors): each sees the others' pets
@@ -6216,6 +6300,7 @@ function renderPanel() {
           + (took.length ? `<div class="p-sec">Bạn đã lấy</div><div class="p-list">${took.map(x => `<div class="p-row"><span>${esc(iname(x.item))} từ nhà <b>@${esc((x.victim_p || {}).username || '?')}</b><small>${ago(x.created_at)}</small></span></div>`).join('')}</div>` : '');
       })()}
       ${(ib.book || []).length ? `<div class="p-sec">Lời nhắn để lại</div><div class="p-list">${ib.book.map(b => `<div class="p-row"><span>"${esc(b.note)}"<small>@${esc(b.username)} · ${ago(b.created_at)}</small></span></div>`).join('')}</div>` : ''}
+      ${refHtml()}
       <div class="p-acts"><button class="p-btn alt" data-p="logout">Đăng xuất</button></div>`;
     if (!renderPanel.hoodAt || now() - renderPanel.hoodAt > 30000) {
       renderPanel.hoodAt = now();
@@ -6268,7 +6353,7 @@ function renderPanel() {
       <div class="p-sec">Đang dùng</div>
       ${using.length ? `<div class="p-grid">${using.map(it => `<div class="p-item on">${itemCanvas(it.id)}<b>${it.name}</b>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Bé chưa đeo hay bày món nào.</p>'}
       <div class="p-acts" style="justify-content:flex-start">${tabs.map(([k, l]) => `<button class="p-btn${k === tab ? '' : ' alt'}" data-p="ctab:${k}">${l}</button>`).join('')}</div>
-      ${list.length ? `<div class="p-grid">${list.map(it => `<div class="p-item${(it.slot === 'decor' ? meta.decor.includes(it.id) : meta.wear[it.slot] === it.id) ? ' on' : ''}">${itemCanvas(it.id)}<b>${it.name}</b><small class="muted">${it.ev === 'champ' ? 'Kỷ lục toàn server' : it.ev === 'advent' ? 'Lịch quà Noel' : 'Hộp ' + TIER_NAME[it.tier]}</small>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Chưa có món nào ở mục này.</p>'}
+      ${list.length ? `<div class="p-grid">${list.map(it => `<div class="p-item${(it.slot === 'decor' ? meta.decor.includes(it.id) : meta.wear[it.slot] === it.id) ? ' on' : ''}">${itemCanvas(it.id)}<b>${it.name}</b><small class="muted">${it.ev === 'champ' ? 'Kỷ lục toàn server' : it.ev === 'advent' ? 'Lịch quà Noel' : it.ev === 'friend' ? 'Rủ bạn cùng chơi' : 'Hộp ' + TIER_NAME[it.tier]}</small>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Chưa có món nào ở mục này.</p>'}
       ${missing ? `<div class="p-row"><span>Còn <b>${missing}</b> món chưa có${tab === 'all' ? '' : ' ở mục này'}<small>Mở hộp bí mật để sưu tầm thêm.</small></span><button class="p-btn alt" data-p="goto:shop">🛍️ Cửa hàng</button></div>` : ''}`;
   }
   if (panelKind === 'trip') {
@@ -11170,7 +11255,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261127125047';
+  const BUILD = '20261127140707';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
