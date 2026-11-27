@@ -2936,7 +2936,7 @@ const MEM_LEVELS = [[10, 'Dễ', '#40c057'], [15, 'Vừa', '#fab005'], [20, 'Kh�
 Object.defineProperty(GAME_BUTTONS, 'memory', { enumerable: true, get: () => game && game.type === 'memory' && game.d.pick ? MEM_LEVELS.map(([n]) => 'm' + n) : [] });
 Object.assign(ICON_LABEL, { 'g-memory': 'Lật thẻ tìm cặp', m10: 'Dễ: 10 cặp hình', m15: 'Vừa: 15 cặp hình', m20: 'Khó: 20 cặp hình', m25: 'Siêu khó: 25 cặp hình' });
 Object.assign(EMO_ICON, { 'g-memory': '🎴', m10: '🟢', m15: '🟡', m20: '🟠', m25: '🔴' });
-const MEM_FLIP = 260;
+const MEM_FLIP = 260, MEM_RECORD_XU = 100;
 const memBest = n => (meta.memRec || {})[n] || 0;
 const memThumbs = {};
 function memThumb(sp) {
@@ -3010,10 +3010,13 @@ function memWin() {
   const g = game, d = g.d, P = d.pairs, best = memBest(P);
   d.stars = d.moves <= P * 2 ? 3 : d.moves <= P * 3 ? 2 : 1;   // no peek at the start: more flips are normal
   d.coins = Math.round((4 + d.stars * 3) * P / 10); d.record = !best || d.moves < best;   // bigger boards pay more
+  // beating an earlier record of this level (not the first finish) pays MEM_RECORD_XU more; a record can only get lower, so it can't be farmed
+  d.broke = !!best && d.moves < best; if (d.broke) d.coins += MEM_RECORD_XU;
   if (d.record) { meta.memRec = { ...(meta.memRec || {}), [P]: d.moves }; saveMeta(); }
   g.results.push(true); g.phase = 'reveal'; g.at = now(); quest('win'); syncMode(true); FX3D.burst('win', [0, 0]);
   for (let i = 0; i < 12; i++) spawn('spark', 640 + (Math.random() - 0.5) * 500, 300 + (Math.random() - 0.5) * 200, { vx: (Math.random() - 0.5) * 300, vy: -200 - Math.random() * 200, max: 1.2, color: pick(['#ffd43b', '#ff8fab', '#74c0fc']) });
-  say(`Xong cả ${P} cặp sau ${d.moves} lượt!` + (d.record ? ' Kỷ lục mới!' : ''), 1e9);
+  say(`Xong cả ${P} cặp sau ${d.moves} lượt!` + (d.broke ? ` Phá kỷ lục cũ (${best} lượt), thưởng ${MEM_RECORD_XU} xu!` : d.record ? ' Kỷ lục mới!' : ''), 1e9);
+  if (d.broke) { FX3D.burst('record'); Sound.play('win'); }
   // a new personal best goes to the server; if it beats everyone, the whole server sees my name in the corner
   if (d.record && Net.online) {
     const was = memChamp(P);
@@ -3128,7 +3131,7 @@ GAMES.memory.draw = t => {
     ctx.font = '800 46px "Baloo 2", sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#2f9e44'; ctx.fillText(`Xong ${d.pairs} cặp!`, 0, -62);
     for (let k = 0; k < 3; k++) { starPath(-70 + k * 70, 0, 26); ctx.fillStyle = k < d.stars ? '#fcc419' : '#dee2e6'; ctx.fill(); }
     ctx.font = '700 26px "Be Vietnam Pro", sans-serif'; ctx.fillStyle = '#495057';
-    ctx.fillText(`${d.moves} lượt · +${d.coins} xu` + (d.record ? ' · Kỷ lục mới!' : ''), 0, 70);
+    ctx.fillText(`${d.moves} lượt · +${d.coins} xu` + (d.broke ? ' · Phá kỷ lục!' : d.record ? ' · Kỷ lục mới!' : ''), 0, 70);
     ctx.restore();
   }
 };
@@ -10894,7 +10897,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261127111855';
+  const BUILD = '20261127115728';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
