@@ -5432,13 +5432,24 @@ const Live = {
   lobby: null, room: null, roomCode: '', others: {}, online: {}, lastSent: 0, lastX: null, lastTrack: 0, lastInfo: '', rps: null,
   info() { const s = state || {}; return { u: Net.username, code: Net.code, name: s.name || '', sp: s.species || '', idx: s.stageIdx || 0, wear: meta.wear || {}, variant: s.variant || '', x: Math.round(this.myX()), at: house ? house.username : '' }; },
   myX() { return house ? houseMe.x : pet.x; },
+  // back on the game after the screen was off or another app was open: say again that I am here (or reconnect)
+  wake() { if (!Net.online) return; if (!this.lobby) this.start(); else if (this.lobbyOk) { try { this.lobby.track(this.info()); } catch (e) {} } },
   start() {
     if (!Net.online || !Net.sb || this.lobby) return;
     try {
-      this.lobby = Net.sb.channel('thu-ao-lobby', { config: { presence: { key: Net.username } } });
-      this.lobby.on('broadcast', { event: 'duel' }, ({ payload }) => Duel.msg(payload));   // duel challenges and matches (20a)
-      this.lobby.on('presence', { event: 'sync' }, () => { this.online = this.flat(this.lobby.presenceState()); if (panelKind === 'hood') renderPanel(); syncMode(true); })
-        .subscribe(st => { if (st === 'SUBSCRIBED') this.lobby.track(this.info()); });
+      const ch = this.lobby = Net.sb.channel('thu-ao-lobby', { config: { presence: { key: Net.username } } });
+      ch.on('broadcast', { event: 'duel' }, ({ payload }) => Duel.msg(payload));   // duel challenges and matches (20a)
+      // (twin: this same account is also open on another device; the list leaves my own name out, so that one never shows)
+      ch.on('presence', { event: 'sync' }, () => { if (this.lobby !== ch) return; const ps = ch.presenceState(); this.online = this.flat(ps); this.twin = (ps[Net.username] || []).length > 1; if (panelKind === 'hood') renderPanel(); syncMode(true); })
+        .subscribe(st => {
+          if (this.lobby !== ch) return;
+          this.lobbyOk = st === 'SUBSCRIBED';
+          if (st === 'SUBSCRIBED') ch.track(this.info());
+          // the connection dropped or was refused (the phone slept, the network changed): drop it and start over in a moment,
+          // or this device would stay out of the online list until the game is reopened
+          else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') { this.lobby = null; this.online = {}; try { Net.sb.removeChannel(ch); } catch (e) {} setTimeout(() => this.start(), 4000); }
+          if (panelKind === 'hood') renderPanel();
+        });
     } catch (e) { this.lobby = null; return; }
     this.tick(now());
   },
@@ -5548,20 +5559,24 @@ GAME_BUTTONS.duel = ['dnem', 'dkhien', 'dchieu'];
 Object.assign(ICON_LABEL, { dnem: 'Ném bóng nước (thắng Chiêu hệ)', dkhien: 'Giơ khiên lá (thắng Ném bóng)', dchieu: 'Chiêu hệ (thắng Giơ khiên)', 'x-duel': 'Đấu tay đôi với người đang online' });
 Object.assign(EMO_ICON, { dnem: '💦', dkhien: '🛡️', dchieu: '✨', 'x-duel': '⚔️' });
 const hanhOf = sp => HANH[sp.type] || 'Thổ';
+// the same account open on two devices: neither sees the other (online lists leave out my own name)
+const TWIN_NOTE = 'Hai máy đang cùng đăng nhập một tài khoản, nên không thấy nhau. Đấu tay đôi cần hai tài khoản khác nhau: máy kia hãy đăng xuất rồi đăng nhập tài khoản khác nhé!';
 
 const Duel = {
   cur: null, invite: null, lastCall: 0, goneAt: 0,
   info() { const s = state, sp = curSp(); return { u: Net.username, name: s.name, sp: s.species, idx: s.stageIdx, variant: s.variant || '', wear: meta.wear || {}, hanh: hanhOf(sp) }; },
   send(p) { try { if (Live.lobby) Live.lobby.send({ type: 'broadcast', event: 'duel', payload: { ...p, from: Net.username } }); } catch (e) {} },
-  free() { const s = state; return !!(s && s.hatched && s.alive && !s.asleep && !s.trip && !game && !house); },
+  free() { return !this.busyWhy(); },
+  // why a duel can't start right now ('' = it can)
+  busyWhy() { const s = state; return !s || !s.hatched || !s.alive ? 'Cần có bé thú mới đấu được.' : s.asleep ? `${s.name} đang ngủ, đợi bé thức dậy nhé.` : s.trip ? `${s.name} đang đi phiêu lưu.` : house ? 'Về nhà mình rồi mới đấu được.' : game ? 'Chơi xong trò này rồi mới đấu được.' : ''; },
   // ⚔️ in the menu: send a challenge to everyone online
   call() {
     if (!Net.online || !Live.lobby) { say('Cần đăng nhập để đấu với người khác.', 3500); return; }
     if (meta.noDuel) { meta.noDuel = false; saveMeta(); }   // sending one turns invitations back on
     if (this.cur) return;
-    if (!this.free()) { say('Bé cần thức và đang ở nhà mới đấu được.', 3000); return; }
+    if (!this.free()) { say(this.busyWhy(), 3000); return; }
     const T = now(); if (T - this.lastCall < DUEL.callGap) { say(`Đợi ${Math.ceil((DUEL.callGap - (T - this.lastCall)) / 1000)} giây nữa mới gửi lời thách tiếp được.`, 3000); return; }
-    if (!Object.keys(Live.online).length) { say('Chưa có ai khác đang online. Rủ bạn bè vào chơi nhé!', 3500); return; }
+    if (!Object.keys(Live.online).length) { say(Live.twin ? TWIN_NOTE : 'Chưa có ai khác đang online. Rủ bạn bè vào chơi nhé!', Live.twin ? 7000 : 3500); return; }
     this.lastCall = T; this.invite = null; closePanel(); moreMenu = false; syncMode(true);
     this.cur = { id: Math.random().toString(36).slice(2, 8), role: 'host', stage: 'wait', deadline: T + DUEL.wait };
     this.send({ t: 'call', id: this.cur.id, info: this.info() }); Sound.play('ping'); duelRender();
@@ -5569,14 +5584,14 @@ const Duel = {
   cancel() { const c = this.cur; if (c && c.stage === 'wait') this.send({ t: 'close', id: c.id }); this.cur = null; duelRender(); },
   accept() {
     const v = this.invite; if (!v) return; this.invite = null;
-    if (!this.free()) { say('Bé cần thức và đang ở nhà mới đấu được.', 3000); duelRender(); return; }
+    if (!this.free()) { say(this.busyWhy(), 3500); duelRender(); return; }
     this.cur = { id: v.id, role: 'guest', stage: 'joining', opp: v.from, oppInfo: v.info, deadline: now() + 8000 };
     this.send({ t: 'take', id: v.id, to: v.from, info: this.info() }); duelRender();
   },
   msg(m) {
     if (!m || (m.to && m.to !== Net.username) || m.from === Net.username) return;
     const c = this.cur, T = now(), ok = info => info && typeof info === 'object' && SPECIES.some(s => s.id === info.sp);
-    if (m.t === 'call') { if (!c && !meta.noDuel && this.free() && ok(m.info)) { this.invite = { id: m.id, from: m.from, info: m.info, until: T + DUEL.wait }; Sound.play('ping'); duelRender(); } return; }
+    if (m.t === 'call') { if (!c && !meta.noDuel && state && state.hatched && ok(m.info)) { this.invite = { id: m.id, from: m.from, info: m.info, until: T + DUEL.wait }; Sound.play('ping'); duelRender(); } return; }
     if (m.t === 'close') { if (this.invite && this.invite.id === m.id) { this.invite = null; duelRender(); } return; }
     if (m.t === 'take') {
       // the first to accept gets the match; anyone after them is told it is taken
@@ -5663,7 +5678,7 @@ const Duel = {
   // every 100 ms (from Live.tick): invitations and waiting run out, the other player may be gone, rounds move on
   tick(T) {
     const c = this.cur, v = this.invite;
-    if (v && (T > v.until || !this.free())) { this.invite = null; duelRender(); }
+    if (v && T > v.until) { this.invite = null; duelRender(); }
     if (!c) return;
     if (c.stage === 'wait' && T > c.deadline) { this.cancel(); say('Chưa có ai rảnh nhận lời, thử lại sau nhé.', 3500); return; }
     if (c.stage === 'joining' && T > c.deadline) { this.cur = null; say('Không vào được trận đấu, thử lại sau nhé.', 3000); duelRender(); return; }
@@ -5913,7 +5928,7 @@ function renderPanel() {
         const on = Object.values(Live.online);
         return `<div class="p-sec"><span class="p-online"></span>Đang online (${on.length})</div>` + (on.length
           ? `<div class="p-list">${on.slice(0, 12).map(x => { const sp = SPECIES.find(s => s.id === x.sp); return `<div class="p-row"><span><span class="p-online"></span><b>@${esc(x.u)}</b> · ${esc(x.name || '')}<small>${sp ? `${sp.stages[Math.min(x.idx || 0, sp.stages.length - 1)].name} · ` : ''}${x.at ? (x.at === Net.username ? 'đang ở nhà bạn' : `đang thăm @${esc(x.at)}`) : 'đang ở nhà'}</small></span>${x.at === Net.username ? '' : `<button class="p-btn" data-p="go:${esc(x.code)}">Ghé</button>`}</div>`; }).join('')}</div>`
-          : `<p class="muted">${Live.lobby ? 'Chưa có ai khác đang online. Rủ bạn bè vào chơi cùng nhé!' : 'Đang kết nối...'}</p>`);
+          : `<p class="muted">${!Live.lobby || !Live.lobbyOk ? 'Đang kết nối...' : Live.twin ? TWIN_NOTE : 'Chưa có ai khác đang online. Rủ bạn bè vào chơi cùng nhé!'}</p>`);
       })()}
       <div class="p-sec">Hàng xóm vừa chơi</div>
       <div class="p-list">${nb.length ? nb.map(x => { const sp = SPECIES.find(s => s.id === x.species); return `<div class="p-row"><span>${Live.online[x.username] ? '<span class="p-online"></span>' : ''}<b>@${esc(x.username)}</b> · ${esc(x.pet || '')}<small>${sp ? `${sp.stages[Math.min(x.stage, sp.stages.length - 1)].name} · ${RARITY[sp.rarity].label}` : ''} · ${ago(x.last_seen)}</small></span><button class="p-btn alt" data-p="go:${x.code}">Ghé</button></div>`; }).join('') : '<p class="muted">Đang tải...</p>'}</div>
@@ -10823,7 +10838,7 @@ function start(snap) {
   setInterval(logic, 100);
   setInterval(tick, 1000);
   // coming back to the game also uploads at once: if another device has played since, this old copy finds out right away
-  document.addEventListener('visibilitychange', () => { save(); Net.push(); if (!document.hidden) Net.poll(); });
+  document.addEventListener('visibilitychange', () => { save(); Net.push(); if (!document.hidden) { Net.poll(); Live.wake(); } });
   window.addEventListener('pagehide', () => { save(); Net.push(); });
   if (Net.online) {
     setInterval(() => Net.poll(), 45000); setTimeout(() => Net.poll(), 3000);
@@ -10879,7 +10894,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261123145156';
+  const BUILD = '20261127111855';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
