@@ -396,6 +396,22 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outli
   .pad { gap: 10px; }
   .pad button.icon, .pad button.food, .device .pad button.icon, .device .pad button.food { width: 74px; height: 74px; padding: 5px; border-radius: 18px; }
 }
+
+/* the Noel gift calendar (15f): 24 doors, today's glowing, missed ones greyed */
+.adv-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; }
+.adv-door { position: relative; aspect-ratio: 1; border: 0; border-radius: 12px; font: 800 18px var(--body); color: #fff; cursor: pointer;
+  background: linear-gradient(#e03131, #a51d1d); box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); display: grid; place-items: center; padding: 0; }
+.adv-door b { position: absolute; top: 4px; left: 7px; font-size: 13px; }
+.adv-door .adv-ic { font-size: 22px; line-height: 1; }
+.adv-door:nth-child(even) { background: linear-gradient(#37b24d, #1b6e30); }
+.adv-door.open { background: #fff4e6; color: #a51d1d; box-shadow: inset 0 0 0 2px #ffd8a8; }
+.adv-door.missed { background: #dee2e6; color: #868e96; cursor: default; }
+.adv-door.locked { opacity: .75; cursor: default; }
+.adv-door.today { animation: advGlow 1.2s ease-in-out infinite alternate; outline: 3px solid #ffd43b; outline-offset: 1px; }
+.adv-door.today::after { content: '🎁'; font-size: 24px; }
+@keyframes advGlow { from { transform: scale(1); } to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .adv-door.today { animation: none; } }
+.adv-prize canvas { width: 64px; height: 64px; flex: none; }
 /* ---------- care sheet ---------- */
 .side { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px; align-items: start; }
 @media (max-width: 780px) { .side { grid-template-columns: minmax(0, 1fr); } }
@@ -3229,7 +3245,7 @@ function startOver() {
 // every menu is a row of picture buttons; the label lives in title/aria-label and shows in the speech strip on hover
 const MENU_ICONS = {
   main: () => [['feed', 'm-feed'], ['play', 'm-play'], ['talk', 'm-talk'], ['clean', 'm-clean'], ['med', 'm-med'], ['sleep', 'm-sleep']].concat(Live.count() ? [['h-rps', 'h-rps']] : [], [['more', 'm-more']]),
-  more: () => [['x-quest', 'x-quest'], ['x-shop', 'x-shop'], ['x-closet', 'x-closet'], ['x-rand', 'x-rand'], ['x-train', 'x-train'], ['x-album', 'x-album'], ['x-fish', 'x-fish'], ['x-share', 'x-share'], Net.online ? ['x-hood', 'x-hood'] : ['x-visit', 'x-visit']].concat(Net.online ? [['x-duel', 'x-duel']] : [], [['back4', 'back']]),
+  more: () => [['x-quest', 'x-quest'], ['x-shop', 'x-shop'], ['x-closet', 'x-closet'], ['x-rand', 'x-rand'], ['x-train', 'x-train'], ['x-album', 'x-album'], ['x-fish', 'x-fish'], ...(noelEvent() ? [['x-advent', 'x-advent']] : []), ['x-share', 'x-share'], Net.online ? ['x-hood', 'x-hood'] : ['x-visit', 'x-visit']].concat(Net.online ? [['x-duel', 'x-duel']] : [], [['back4', 'back']]),
   trip: () => [['x-recall', 'x-recall'], ['x-quest', 'x-quest'], ['x-shop', 'x-shop'], ['x-closet', 'x-closet'], ['x-album', 'x-album']].concat(Net.online ? [['x-hood', 'x-hood']] : []),
   house: () => [['h-gift', 'h-gift'], ['h-steal', 'h-steal'], ['h-note', 'h-note']].concat(houseGarden(house) ? [['h-garden', 'h-garden']] : []).concat(Live.count() ? [['h-rps', 'h-rps']] : [], [['x-rand', 'x-rand'], ['h-home', 'h-home']]),
   talkmenu: () => [['fortune', 't-fortune'], ['news', 't-news'], ['fact', 't-fact'], ['joke', 't-joke'], ['riddle', 't-riddle'], ['back2', 'back']],
@@ -3883,14 +3899,14 @@ BOXES.push({ tier: 5, name: 'Hộp quà 20/11', cost: 15, col: '#1c7ed6', lid: '
 // the 20/11 event runs from 5 to 20 November (to the end of the 20th): the box is in the shop and a notice scrolls along
 // the top of the screen; whatever was opened stays in the wardrobe for good
 const teacherEvent = (d = new Date()) => d.getMonth() === 10 && d.getDate() >= 5 && d.getDate() <= 20;
-const boxInSeason = B => !B.ev || B.ev === 'idol' || (B.ev === 'teacher' && teacherEvent());   // the pop-star box (15d) is always sold
+const boxInSeason = B => !B.ev || B.ev === 'idol' || (B.ev === 'teacher' && teacherEvent()) || (B.ev === 'noel' && noelEvent());   // the pop-star box (15d) is always sold
 // the scrolling notice: a ribbon under the status strip with the event's message running right to left
 function drawEventTicker(t) {
-  if (!teacherEvent()) return;
-  const d = new Date(), left = 20 - d.getDate(), f = uiK, y = 14 + 38 * f, h = 24 * f;
-  const msg = `🎁 Sự kiện Ngày Nhà giáo Việt Nam 20/11  ·  Mở Hộp quà 20/11 ở ✨ → 🛍️ Cửa hàng để sưu tầm 15 món đồ tri ân thầy cô  ·  Diễn ra từ 05/11 đến hết 20/11  ·  ${left ? `Còn ${left} ngày nữa` : 'Hôm nay là ngày cuối!'}  💐`;
+  if (!tickerOn()) return;
+  const d = new Date(), noel = !teacherEvent(), left = (noel ? 24 : 20) - d.getDate(), f = uiK, y = 14 + 38 * f, h = 24 * f;
+  const msg = noel ? `🎄 Giáng Sinh trong Thú Ảo Bỏ Túi  ·  Mỗi ngày mở một ô ở ✨ → 🎄 Lịch quà Noel, mở đủ 24 ô nhận Áo choàng Ông Già Noel  ·  Hộp quà Noel 15 xu ở 🛍️ Cửa hàng  ·  ${left > 0 ? `Còn ${left} ngày nữa là Noel` : left === 0 ? 'Hôm nay là đêm Noel!' : 'Giáng Sinh vui vẻ!'}  ⛄` : `🎁 Sự kiện Ngày Nhà giáo Việt Nam 20/11  ·  Mở Hộp quà 20/11 ở ✨ → 🛍️ Cửa hàng để sưu tầm 15 món đồ tri ân thầy cô  ·  Diễn ra từ 05/11 đến hết 20/11  ·  ${left ? `Còn ${left} ngày nữa` : 'Hôm nay là ngày cuối!'}  💐`;
   ctx.save();
-  const g = ctx.createLinearGradient(0, 0, LW, 0); g.addColorStop(0, 'rgba(194,37,92,0)'); g.addColorStop(0.08, 'rgba(194,37,92,.82)'); g.addColorStop(0.92, 'rgba(194,37,92,.82)'); g.addColorStop(1, 'rgba(194,37,92,0)');
+  const g = ctx.createLinearGradient(0, 0, LW, 0); const tc = noel ? '35,120,60' : '194,37,92'; g.addColorStop(0, `rgba(${tc},0)`); g.addColorStop(0.08, `rgba(${tc},.82)`); g.addColorStop(0.92, `rgba(${tc},.82)`); g.addColorStop(1, `rgba(${tc},0)`);
   ctx.fillStyle = g; ctx.fillRect(0, y, LW, h);
   ctx.beginPath(); ctx.rect(0, y, LW, h); ctx.clip();
   ctx.font = `700 ${Math.round(13 * f)}px "Be Vietnam Pro", sans-serif`; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff';
@@ -4452,7 +4468,7 @@ Object.assign(ACC_FX, {
 /* ---------- the memory game's server-record prize: a crown only record holders get ----------
    Becoming the top of the whole server at a memory level (12b) pays MEM_CHAMP_XU and, the first time, gives this crown.
    No box, fruit or present gives it (ev 'champ'); it stays in the wardrobe for good, even after someone beats the record. */
-SHOP.push({ id: 'memcrown', name: 'Vương miện Vua Trí Nhớ', slot: 'head', tier: 7, ev: 'champ' });
+SHOP.push({ id: 'memcrown', name: 'Vương miện Vua Trí Nhớ', slot: 'head', tier: 9, ev: 'champ' });
 Object.assign(TEACHER_ART, {
   memcrown() {
     // a gold band with five points, little cards on the points and a big card-shaped gem in the middle
@@ -4470,10 +4486,230 @@ Object.assign(TEACHER_ART, {
   },
 });
 Object.assign(ACC_FX, { memcrown: t => { glow(0, -26, 34, '#ffe066', 0.25 + 0.15 * Math.sin(t * 3)); twinkle(-30, -50, 7, t, 0); twinkle(34, -46, 6, t, 1.8); twinkle(0, -60, 8, t, 3.1); } });
+/* ---------- Noel (December): a 24-day gift calendar, a Noel box of 11 things, snow and a Christmas tree in the yard ----------
+   The calendar (✨ → 🎄) opens one door a day from 1 to 24 December; a day missed stays shut. Opening all 24 gives the
+   Áo choàng Ông Già Noel, which nothing else gives (ev 'advent'). The Noel box (tier 7, 15 xu) is sold all December; its
+   items (ev 'noel') never come from other boxes, fruit or presents, and stay in the wardrobe for good. All drawn here. */
+function noelEvent(d = new Date()) { return d.getMonth() === 11; }
+// a notice scrolls along the top while an event runs (other parts move down to make room for it)
+function tickerOn() { return teacherEvent() || noelEvent(); }
+SHOP.push(
+  { id: 'reinhorn', name: 'Bờm sừng tuần lộc', slot: 'head', tier: 7, ev: 'noel' },
+  { id: 'snowcap', name: 'Mũ len bông tuyết', slot: 'head', tier: 7, ev: 'noel' },
+  { id: 'snowglass', name: 'Kính bông tuyết', slot: 'eyes', tier: 7, ev: 'noel' },
+  { id: 'noelscarf', name: 'Khăn len sọc kẹo', slot: 'neck', tier: 7, ev: 'noel' },
+  { id: 'reinsuit', name: 'Bộ đồ tuần lộc', slot: 'body', tier: 7, ev: 'noel' },
+  { id: 'elfsuit', name: 'Áo chú lùn xanh', slot: 'body', tier: 7, ev: 'noel' },
+  { id: 'candycane', name: 'Kẹo gậy sọc đỏ', slot: 'hand', tier: 7, ev: 'noel' },
+  { id: 'snowglobe', name: 'Quả cầu tuyết', slot: 'hand', tier: 7, ev: 'noel' },
+  { id: 'noelsnowman', name: 'Người tuyết khăn đỏ', slot: 'decor', tier: 7, ev: 'noel' },
+  { id: 'giftpile', name: 'Chồng quà Noel', slot: 'decor', tier: 7, ev: 'noel' },
+  { id: 'noelcard', name: 'Thiệp Giáng Sinh', slot: 'wish', tier: 7, ev: 'noel' },
+  { id: 'santacoat', name: 'Áo choàng Ông Già Noel', slot: 'body', tier: 9, ev: 'advent' },
+);
+BOXES.push({ tier: 7, name: 'Hộp quà Noel', cost: 15, col: '#c92a2a', lid: '#2f9e44', rib: '#ffd43b', ev: 'noel' });
+WISH_LINES.noelcard = ['🎄 Giáng Sinh vui vẻ!', '⛄ Chúc bạn một mùa đông ấm áp', '🎁 Mong ông già Noel ghé nhà bạn', '❄️ Tuyết rơi, mình nhớ bạn', '⭐ Chúc năm mới thật nhiều niềm vui'];
+const NOEL = { red: '#e03131', red2: '#a51d1d', green: '#2f9e44', green2: '#1b6e30', gold: '#ffd43b', white: '#fffdf8', brown: '#8a5a3b' };
+function noelFlake(x, y, r, col = '#ffffff', w = 2) {
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3, cx = Math.cos(a), sy = Math.sin(a); ctx.moveTo(x, y); ctx.lineTo(x + cx * r, y + sy * r);
+    const m = 0.55, b = r * 0.3; ctx.moveTo(x + cx * r * m, y + sy * r * m); ctx.lineTo(x + cx * r * m + Math.cos(a + 0.7) * b, y + sy * r * m + Math.sin(a + 0.7) * b);
+    ctx.moveTo(x + cx * r * m, y + sy * r * m); ctx.lineTo(x + cx * r * m + Math.cos(a - 0.7) * b, y + sy * r * m + Math.sin(a - 0.7) * b); }
+  ctx.stroke();
+}
+function noelTree(x, y, s, t) {   // a fir in three tiers with baubles, a garland and a star (the yard's tree and pictures)
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ell(0, 4, 70, 12, 'rgba(20,30,20,.22)'); rr(-12, -30, 24, 34, 4, NOEL.brown);
+  [[0, -20, 72, 60], [0, -70, 58, 56], [0, -116, 42, 50]].forEach(([cx, cy, w, h], i) => {
+    const g = ctx.createLinearGradient(-w, 0, w, 0); g.addColorStop(0, '#3fae55'); g.addColorStop(1, NOEL.green2);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(cx - w, cy); ctx.quadraticCurveTo(cx, cy + 12, cx + w, cy); ctx.lineTo(cx, cy - h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.85)'; for (let k = -2; k <= 2; k++) ell(cx + k * w * 0.36, cy + 2 - Math.abs(k) * 2, w * 0.12, 4, '#ffffff');
+    if (i < 2) { ctx.strokeStyle = NOEL.gold; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - w * 0.75, cy - h * 0.3); ctx.quadraticCurveTo(cx, cy - h * 0.05, cx + w * 0.7, cy - h * 0.45); ctx.stroke(); }
+  });
+  [[-40, -30, NOEL.red], [30, -40, '#4dabf7'], [-14, -62, NOEL.gold], [26, -84, NOEL.red], [-22, -100, '#b197fc'], [8, -128, '#4dabf7'], [44, -12, NOEL.gold]].forEach(([bx, by, c], i) => {
+    ell(bx, by, 7, 7, c); ell(bx - 2, by - 2, 2.5, 2, 'rgba(255,255,255,.7)'); if (t != null && Math.sin(t * 3 + i * 1.3) > 0.6) glow(bx, by, 16, c, 0.5); });
+  starPath(0, -170, 16, 0.45); ctx.fillStyle = NOEL.gold; ctx.fill(); if (t != null) glow(0, -170, 30 + Math.sin(t * 2) * 6, '#ffe066', 0.45);
+  ctx.restore();
+}
+
+Object.assign(TEACHER_ART, {
+  reinhorn() {
+    rr(-52, -10, 104, 12, 6, '#8a5a3b');
+    for (const sd of [-1, 1]) {
+      ctx.strokeStyle = '#b07a4f'; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(sd * 38, -8); ctx.quadraticCurveTo(sd * 44, -44, sd * 30, -74); ctx.stroke();
+      ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(sd * 41, -38); ctx.lineTo(sd * 62, -54); ctx.moveTo(sd * 36, -58); ctx.lineTo(sd * 54, -78); ctx.stroke();
+      ell(sd * 54, -2, 14, 9, '#c08a5c', sd * 0.4); ell(sd * 54, -2, 8, 5, '#ffc9c9', sd * 0.4);
+    }
+    ell(-20, -4, 6, 6, NOEL.red); ell(0, -4, 6, 6, NOEL.gold); ell(20, -4, 6, 6, NOEL.green);
+  },
+  snowcap() {
+    const g = ctx.createLinearGradient(0, -80, 0, 0); g.addColorStop(0, '#4dabf7'); g.addColorStop(1, '#1c7ed6');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-50, -2); ctx.quadraticCurveTo(-48, -64, 0, -70); ctx.quadraticCurveTo(48, -64, 50, -2); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 3; i++) noelFlake(-26 + i * 26, -36, 9, '#ffffff', 2);
+    rr(-56, -14, 112, 18, 9, '#ffffff'); for (let i = 0; i < 9; i++) ell(-48 + i * 12, -5, 5, 4, '#e7f5ff');
+    ell(0, -76, 16, 16, '#ffffff'); ell(-5, -81, 5, 4, '#e7f5ff');
+  },
+  snowglass() {
+    ctx.strokeStyle = '#74c0fc'; ctx.lineWidth = 4.5; ctx.fillStyle = 'rgba(208,235,255,.55)';
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 34, -2, 22, 0, TAU); ctx.fill(); ctx.stroke(); noelFlake(sd * 34, -2, 13, '#ffffff', 2.5); }
+    ctx.beginPath(); ctx.moveTo(-12, -6); ctx.quadraticCurveTo(0, -14, 12, -6); ctx.stroke();
+  },
+  noelscarf() {
+    ctx.save(); ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-52, -12, 104, 22, 11); else ctx.rect(-52, -12, 104, 22); ctx.clip();
+    ctx.fillStyle = NOEL.white; ctx.fillRect(-52, -12, 104, 22);
+    ctx.strokeStyle = NOEL.red; ctx.lineWidth = 7; for (let i = -6; i < 6; i++) { ctx.beginPath(); ctx.moveTo(i * 16, 14); ctx.lineTo(i * 16 + 16, -14); ctx.stroke(); }
+    ctx.restore();
+    for (const [dx, h] of [[14, 52], [30, 44]]) { rr(dx - 7, 4, 14, h, 5, NOEL.white); ctx.fillStyle = NOEL.red; for (let k = 0; k < 3; k++) ctx.fillRect(dx - 7, 10 + k * 14, 14, 6); for (let k = 0; k < 4; k++) ell(dx - 5 + k * 3.3, 6 + h, 1.6, 4, NOEL.red); }
+  },
+  candycane() {
+    ctx.lineCap = 'round'; ctx.lineWidth = 16; ctx.strokeStyle = NOEL.white;
+    const path = () => { ctx.beginPath(); ctx.moveTo(0, 40); ctx.lineTo(0, -50); ctx.arc(-18, -50, 18, 0, Math.PI, true); };
+    path(); ctx.stroke(); ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([9, 9]); ctx.strokeStyle = NOEL.red; path(); ctx.stroke(); ctx.restore();   // (butt ends keep the white stripes)
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.moveTo(-4, 30); ctx.lineTo(-4, -46); ctx.stroke();
+    rr(-12, -14, 24, 10, 4, NOEL.green); ell(-14, -9, 7, 6, NOEL.green); ell(14, -9, 7, 6, NOEL.green);
+  },
+  snowglobe() {
+    rr(-30, 2, 60, 22, 6, NOEL.brown); rr(-24, 4, 48, 6, 3, NOEL.gold);
+    ell(0, -32, 36, 36, 'rgba(200,235,255,.5)'); ctx.strokeStyle = '#a5d8ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, -32, 36, 0, TAU); ctx.stroke();
+    ell(0, -6, 30, 8, '#ffffff'); noelTree(0, -6, 0.24, null);
+    ell(-14, -50, 9, 6, 'rgba(255,255,255,.7)', -0.5);
+  },
+  noelcard() {
+    rr(-48, -38, 96, 72, 8, NOEL.red); rr(-42, -32, 84, 60, 6, NOEL.white);
+    noelTree(-18, 22, 0.28, null); noelFlake(22, -12, 10, '#74c0fc', 2.5);
+    ctx.fillStyle = NOEL.red2; ctx.font = '800 13px "Be Vietnam Pro", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Noel', 22, 12);
+  },
+});
+Object.assign(TEACHER_DECOR, {
+  // a snowman with a red scarf, a bucket hat and twig arms
+  noelsnowman(x, y, t) {
+    ell(x, y + 3, 56, 10, 'rgba(40,60,90,.18)');
+    ell(x, y - 34, 46, 40, '#ffffff'); ell(x, y - 96, 34, 30, '#ffffff'); ell(x, y - 144, 25, 23, '#ffffff');
+    ell(x - 10, y - 50, 18, 14, 'rgba(180,210,240,.35)'); ell(x - 8, y - 104, 12, 10, 'rgba(180,210,240,.35)');
+    [[-8, -150], [8, -150]].forEach(([dx, dy]) => ell(x + dx, y + dy, 3.5, 3.5, '#2b2b2b'));
+    ctx.fillStyle = '#ff922b'; ctx.beginPath(); ctx.moveTo(x, y - 142); ctx.lineTo(x + 24, y - 138); ctx.lineTo(x, y - 136); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 5; i++) ell(x - 10 + i * 5, y - 128 + Math.abs(i - 2) * -1.5, 2, 2, '#2b2b2b');
+    [-104, -86, -68].forEach(dy => ell(x, y + dy + 2, 3.5, 3.5, '#2b2b2b'));
+    rr(x - 30, y - 124, 60, 12, 6, NOEL.red); rr(x + 8, y - 118, 12, 34, 5, NOEL.red);
+    rr(x - 22, y - 186, 44, 30, 5, '#495057'); rr(x - 30, y - 162, 60, 8, 4, '#343a40'); rr(x - 22, y - 172, 44, 6, 2, NOEL.green);
+    ctx.strokeStyle = '#7a4a2a'; ctx.lineWidth = 4; ctx.lineCap = 'round'; const w = Math.sin(t * 2) * 0.15;
+    for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + sd * 30, y - 100); ctx.lineTo(x + sd * 64, y - 124 + sd * w * 20); ctx.lineTo(x + sd * 74, y - 120); ctx.moveTo(x + sd * 54, y - 118); ctx.lineTo(x + sd * 58, y - 134); ctx.stroke(); }
+  },
+  // three wrapped presents stacked up with bows
+  giftpile(x, y, t) {
+    ell(x, y + 3, 72, 11, 'rgba(30,20,10,.2)');
+    const box = (bx, by, w, h, c, rib) => { rr(bx - w / 2, by - h, w, h, 5, c); rr(bx - 5, by - h, 10, h, 2, rib); rr(bx - w / 2, by - h * 0.6, w, 8, 2, rib); ell(bx - 9, by - h - 4, 10, 6, rib, -0.5); ell(bx + 9, by - h - 4, 10, 6, rib, 0.5); ell(bx, by - h - 3, 5, 5, shade(rib, -0.2)); };
+    box(x - 34, y, 60, 52, NOEL.red, NOEL.gold); box(x + 32, y, 54, 64, NOEL.green, NOEL.red); box(x - 2, y - 52, 44, 40, '#4dabf7', NOEL.white);
+    if (Math.sin(t * 2.5) > 0.5) glow(x - 2, y - 100, 18, '#fff3bf', 0.5);
+  },
+});
+// outfits: a reindeer onesie, an elf's tunic, and the calendar's grand prize, Santa's red coat with a fur trim
+Object.assign(OUTFITS, {
+  reinsuit(x, by, brx, bry, R, t, yS, back) {
+    inBody(x, by, brx, bry, () => { fillBody(x, by, brx, bry, '#c08a5c', '#8a5a3b'); if (!back) ell(x + yS * brx * 0.3, by + bry * 0.15, brx * 0.55, bry * 0.6, '#f3d9b8'); });
+    if (!back) { ell(x + yS * brx * 0.3, by - bry * 0.6, R * 0.05, R * 0.05, NOEL.red); glow(x + yS * brx * 0.3, by - bry * 0.6, R * 0.12, '#ff6b6b', 0.3 + 0.2 * Math.sin(t * 4)); }
+    ell(x + brx * 0.85, by + bry * 0.55, R * 0.08, R * 0.07, '#f3d9b8');   // a little tail
+  },
+  elfsuit(x, by, brx, bry, R, t, yS, back) {
+    inBody(x, by, brx, bry, () => {
+      fillBody(x, by, brx, bry, '#40c057', '#2b8a3e');
+      rr(x - brx * 1.1, by + bry * 0.2, brx * 2.2, bry * 0.24, 2, '#3a2a1a'); rr(x - brx * 0.14 + yS * brx * 0.3, by + bry * 0.18, brx * 0.28, bry * 0.28, 3, NOEL.gold);
+      if (!back) [-0.5, -0.1].forEach(k => ell(x + yS * brx * 0.3, by + k * bry, R * 0.025, R * 0.025, NOEL.red));
+    });
+    // a zigzag collar reaching past the body
+    ctx.fillStyle = NOEL.red; ctx.beginPath(); ctx.moveTo(x - brx * 1.0, by - bry * 0.78);
+    for (let i = 0; i <= 8; i++) ctx.lineTo(x - brx + i * brx * 0.25, by - bry * (i % 2 ? 0.48 : 0.78));
+    ctx.lineTo(x + brx, by - bry * 0.95); ctx.lineTo(x - brx, by - bry * 0.95); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 5; i++) ell(x - brx + i * brx * 0.5, by - bry * 0.78, R * 0.02, R * 0.02, NOEL.gold);
+  },
+  santacoat(x, by, brx, bry, R, t, yS, back, floorY, panels) {
+    if (panels) { const h = longHem(x, by, brx, bry, R, t, floorY, 0.35, 1.2, NOEL.red, NOEL.red2, '#7a1414'); rr(x - brx * 1.2 + h.sway, h.y1 - R * 0.07, brx * 2.4, R * 0.1, R * 0.05, NOEL.white); }
+    inBody(x, by, brx, bry, () => {
+      fillBody(x, by, brx, bry, '#f03e3e', '#a51d1d');
+      if (!back) { rr(x - brx * 0.12 + yS * brx * 0.3, by - bry, brx * 0.24, bry * 2, 3, NOEL.white); }
+      rr(x - brx * 1.1, by + bry * 0.25, brx * 2.2, bry * 0.26, 2, '#1f1f1f'); rr(x - brx * 0.2 + yS * brx * 0.3, by + bry * 0.22, brx * 0.4, bry * 0.32, 4, NOEL.gold);
+      rr(x - brx * 0.12 + yS * brx * 0.3, by + bry * 0.28, brx * 0.24, bry * 0.2, 2, '#1f1f1f');
+    });
+    for (const sd of [-1, 1]) ell(x + sd * brx * 0.9, by - bry * 0.7, brx * 0.3, bry * 0.2, NOEL.white, sd * 0.3);   // fur on the shoulders
+    for (let i = 0; i < 3; i++) { const ph = (t * 0.4 + i / 3) % 1; ctx.save(); ctx.globalAlpha *= 1 - ph; noelFlake(x + (i - 1) * brx * 1.4, by - bry * 1.4 + ph * (floorY - by), R * 0.05, '#ffffff', R * 0.012); ctx.restore(); }
+  },
+});
+['reinsuit', 'elfsuit', 'santacoat'].forEach(id => { TEACHER_ART[id] = t => { ell(0, 6, 46, 44, '#f1e3d3'); OUTFITS[id](0, 6, 46, 44, 90, t || 0.6, 0, false, 92, true); }; });
+Object.assign(ACC_FX, {
+  reinhorn: t => glow(0, -4, 22, NOEL.gold, 0.2 + 0.15 * Math.sin(t * 4)),
+  snowcap: t => twinkle(0, -76, 7, t, 0.5),
+  snowglass: t => { twinkle(-34, -24, 6, t, 0); twinkle(34, -24, 6, t, 1.6); },
+  snowglobe: t => { for (let i = 0; i < 6; i++) { const ph = (t * 0.35 + i / 6) % 1; ell(-22 + (i * 17) % 44, -62 + ph * 52, 2, 2, 'rgba(255,255,255,.95)'); } },
+  candycane: t => twinkle(-18, -66, 6, t, 0.3),
+});
+
+/* ---------- the gift calendar ---------- */
+// what each door holds: coins most days, a free box on 4/11/18, a Noel item on 7/14/21, a cheer on 2/9/16/23, a big one on 24
+function adventGift(n) {
+  if (n === 24) return { k: 'xu', n: 50, icon: '⭐' };
+  if (n % 7 === 0) return { k: 'item', icon: '🎄' };
+  if ([4, 11, 18].includes(n)) return { k: 'box', tier: [4, 11, 18].indexOf(n) + 1, icon: '📦' };
+  if (n % 7 === 2) return { k: 'joy', icon: '💖' };
+  return { k: 'xu', n: 10 + n, icon: '🪙' };
+}
+const adventOpened = () => { const a = meta.advent, y = new Date().getFullYear(); return a && a.y === y ? a.open : []; };
+const adventToday = () => noelEvent() ? new Date().getDate() : 0;
+function openAdvent(n) {
+  const today = adventToday(), s = state;
+  if (!s || n !== today || n > 24 || adventOpened().includes(n)) return;
+  meta.advent = { y: new Date().getFullYear(), open: [...adventOpened(), n] };
+  const g = adventGift(n); let msg = '';
+  if (g.k === 'xu') { giveCoins(g.n); msg = `+${g.n} xu`; }
+  if (g.k === 'joy') { s.happy = clamp(s.happy + 25); giveCoins(5); msg = `${s.name} vui hẳn lên (+5 xu)`; if (s.hatched) { setFace('love', 2000); setEmote('heart', 2000); } }
+  const give = (pool, how, tier) => { const free = pool.filter(i => !meta.owned.includes(i.id)); if (!free.length) { giveCoins(30); return '+30 xu (bạn đã có đủ đồ)'; } const it = pick(free); meta.owned.push(it.id); unboxQ.push({ id: it.id, how, tier }); return it.name; };
+  if (g.k === 'item') msg = give(SHOP.filter(i => i.ev === 'noel'), 'gift');
+  if (g.k === 'box') msg = `${BOXES[g.tier - 1].name}: ` + give(SHOP.filter(i => i.tier === g.tier), 'box', g.tier);
+  // the 24th door with every door opened: the coat nobody else can get
+  let big = false;
+  if (n === 24 && meta.advent.open.length >= 24 && !meta.owned.includes('santacoat')) { meta.owned.push('santacoat'); unboxQ.push({ id: 'santacoat', how: 'gift' }); big = true; }
+  saveMeta(); save(); Sound.play('win'); FX3D.burst('box', [0, 0]);
+  say(`🎄 Ô số ${n}: ${msg}!` + (big ? ' Mở đủ 24 ô: nhận Áo choàng Ông Già Noel!' : n === 24 ? ` (Bạn đã mở ${meta.advent.open.length}/24 ô.)` : ''), 5000);
+  if (big) queueBanner({ title: 'Mở đủ 24 ô quà Noel!', sub: 'Nhận Áo choàng Ông Già Noel, chỉ có ở lịch này', color: NOEL.red, dur: 5000 });
+}
+function adventHtml() {
+  const today = adventToday(), open = adventOpened(), has = meta.owned.includes('santacoat');
+  const doors = Array.from({ length: 24 }, (_, i) => {
+    const n = i + 1, o = open.includes(n), st = o ? 'open' : n === today ? 'today' : n < today ? 'missed' : 'locked';
+    const inner = o ? `<span class="adv-ic">${adventGift(n).icon}</span>` : st === 'missed' ? '<span class="adv-ic">💤</span>' : '';
+    return `<button class="adv-door ${st}" data-adv="${n}"${st === 'today' ? '' : ' tabindex="-1"'}><b>${n}</b>${inner}</button>`;
+  }).join('');
+  return `<p>Mỗi ngày từ 1 đến 24 tháng 12 mở được một ô quà. Ngày nào quên thì ô đó đóng lại luôn.</p>
+    <div class="adv-grid">${doors}</div>
+    <div class="p-row adv-prize">${itemCanvas('santacoat')}<span><b>Đã mở ${open.length}/24 ô</b><small>${has ? 'Bạn đã nhận Áo choàng Ông Già Noel!' : 'Mở đủ 24 ô để nhận Áo choàng Ông Già Noel. Không hộp nào có món này.'}</small></span></div>`;
+}
+$('panelBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-adv]'); if (!b || !state) return;
+  const n = +b.dataset.adv, today = adventToday();
+  if (n === today && !adventOpened().includes(n)) { openAdvent(n); renderPanel(); renderSide(); syncMode(true); }
+  else if (n > today) say(`Ô số ${n} mở vào ngày ${n}/12 nhé!`, 2500);
+  else if (!adventOpened().includes(n)) say(`Ô số ${n} đã đóng vì hôm đó chưa mở.`, 2500);
+});
+// once a day, a reminder when today's door is still shut
+function adventNudge() { const d = adventToday(); if (d && d <= 24 && !adventOpened().includes(d) && state && state.hatched) setTimeout(() => say(`🎄 Hôm nay có ô quà Noel số ${d}! Vào ✨ → 🎄 Lịch quà Noel để mở nhé.`, 5000), 6500); }
+Object.assign(ICON_LABEL, { 'x-advent': 'Lịch quà Noel (mỗi ngày một ô)' });
+Object.assign(EMO_ICON, { 'x-advent': '🎄' });
+
+/* ---------- the yard in December: snow drifting down and a Christmas tree at the back ---------- */
+function drawNoelSnow(t, theme) {
+  if (!noelEvent() || !OUTDOOR.includes(theme)) return;
+  ctx.save();
+  for (let i = 0; i < 40; i++) {
+    const sp = 20 + rnd(i + 300) * 30, x = (rnd(i + 301) * LW + Math.sin(t * 0.8 + i) * 30 + LW) % LW, y = -padTop + ((t * sp + rnd(i + 302) * 1000) % (LH + padTop)), r = 2 + rnd(i + 303) * 3;
+    ctx.globalAlpha = 0.75; ell(x, y, r, r, '#ffffff');
+  }
+  ctx.restore();
+}
+const NOEL_TREE = { x: 640, d: 436 };   // back middle: in sight on phones too
+const noelTreeItem = t => ({ d: NOEL_TREE.d, draw: () => atDepth(NOEL_TREE.x, NOEL_TREE.d, () => noelTree(NOEL_TREE.x, GROUND + 6, 1, t)) });
 // where each decoration stands in the yard (the ball moves, this is just where it starts)
-const DECOR_X = { house: 140, lamp: 290, bed: 420, plant: 530, balloon: 610, rug: 660, ball: 700, teddy: 780, blocks: 880, duck: 990, aquarium: 1100, blackboard: 760, flowervase: 470, globe: 1130 };
+const DECOR_X = { house: 140, lamp: 290, bed: 420, plant: 530, balloon: 610, rug: 660, ball: 700, teddy: 780, blocks: 880, duck: 990, aquarium: 1100, blackboard: 760, flowervase: 470, globe: 1130, noelsnowman: 1010, giftpile: 360 };
 // and how far back (its depth in the top-down yard): the tall things at the back, the small toys in front
-const DECOR_D = { house: 440, lamp: 452, bed: 470, plant: 446, balloon: 458, rug: 560, ball: 585, teddy: 612, blocks: 630, duck: 600, aquarium: 462, blackboard: 438, flowervase: 632, globe: 628 };
+const DECOR_D = { house: 440, lamp: 452, bed: 470, plant: 446, balloon: 458, rug: 560, ball: 585, teddy: 612, blocks: 630, duck: 600, aquarium: 462, blackboard: 438, flowervase: 632, globe: 628, noelsnowman: 452, giftpile: 615 };
 // live state of the decorations the pet plays with
 const toy = { ballX: DECOR_X.ball, ballV: 0, ballA: 0, ballY: 0, ballVy: 0, plantWiggle: 0, plantBloom: 0, inFrom: 0, inTo: 0, duckSquish: 0, built: 6, hugUntil: 0, fishUntil: 0, tugUntil: 0 };
 function drawDecor(t, dt = 0) {
@@ -4487,7 +4723,7 @@ function drawDecor(t, dt = 0) {
   }
   // each decoration is drawn at its depth, sorted in with the pet and the poops; the rug lies flat, so it goes down first
   const st = { ballRolling: Math.abs(toy.ballV) > 20, ballY: toy.ballY, hug: T < toy.hugUntil, built: toy.built, inside: T > toy.inFrom && T < toy.inTo };
-  return d.filter(id => DECOR_X[id] != null).map(id => {
+  const list = d.filter(id => DECOR_X[id] != null).map(id => {
     const o = {};
     if (id === 'ball') { o.angle = toy.ballA; o.hop = toy.ballY + (toy.ballV ? 0 : Math.abs(Math.sin(t * 1.5)) * 4); }
     if (id === 'plant') { const w = Math.max(0, (toy.plantWiggle - T) / 1600); o.sway = Math.sin(t * 14) * 0.2 * w; o.bloom = T < toy.plantBloom; }
@@ -4504,6 +4740,8 @@ function drawDecor(t, dt = 0) {
       if (lift) { ell(x, GROUND + 12, 70, 14, 'rgba(20,12,4,.28)'); ctx.translate(x, GROUND); ctx.rotate(Math.sin(t * 7) * 0.04); ctx.translate(-x, -GROUND - lift); }
       drawDecorItem(id, x, GROUND + 10, t, undefined, o); drawDecorFX(t, [id], () => x, st); }) };
   });
+  if (noelEvent()) list.push(noelTreeItem(t));   // December: a Christmas tree at the back of the yard (15f)
+  return list;
 }
 /* each kind of decoration has its own little life: smoke from the house chimney and a warm doorway at night, a cone of
    lamplight with moths and dust motes, a butterfly by day and fireflies by night round the plant, glints on the balloons,
@@ -4984,7 +5222,7 @@ function openBox(tier) {
   log(`Mở ${B.name.toLowerCase()} (-${B.cost} xu): được ${it.name.toLowerCase()}.`);
   unboxQ.push({ id: it.id, how: 'box', tier }); quest('box'); closePanel(); save();
 }
-const TIER_NAME = ['', 'Gỗ', 'Bạc', 'Vàng', 'Kim cương', '20/11', 'Ngôi Sao'];
+const TIER_NAME = ['', 'Gỗ', 'Bạc', 'Vàng', 'Kim cương', '20/11', 'Ngôi Sao', 'Noel'];
 function useItem(id, on) {
   const it = shopItem(id); if (!it) return;
   if (it.slot === 'decor') { meta.decor = meta.decor.filter(x => x !== id); if (on) meta.decor.push(id); }
@@ -5359,14 +5597,14 @@ const NotePop = {
     // just under the status bar drawn on the canvas (14px from the top, 30px tall, enlarged by uiK on small screens)
     const cw = cv.clientWidth, ch = cv.clientHeight, k = cw / LW, tight = cw < 640;
     // nothing changed since the last check (same note, size and mode): skip the relayout
-    const sig = [b.created_at, cw, ch, uiK, this.list.length, $('npReplyBox').hidden, teacherEvent()].join('|');
+    const sig = [b.created_at, cw, ch, uiK, this.list.length, $('npReplyBox').hidden, tickerOn()].join('|');
     if (!el.hidden && sig === this.sig) return;
     this.sig = sig;
     $('npCount').textContent = this.list.length > 1 ? `1/${this.list.length}` : '';
     // never cover more than 30% of the game screen: a card at most 55% wide, or on phones a short strip across the
     // whole width; shrunk to fit if it is still too big
     el.classList.toggle('tight', tight); el.classList.toggle('replying', !$('npReplyBox').hidden);
-    el.style.left = `${cv.offsetLeft + (tight ? 6 : 14 * k)}px`; el.style.top = `${cv.offsetTop + (14 + 30 * uiK + 10 + (teacherEvent() ? 30 * uiK : 0)) * k}px`;   // below the event notice when it runs
+    el.style.left = `${cv.offsetLeft + (tight ? 6 : 14 * k)}px`; el.style.top = `${cv.offsetTop + (14 + 30 * uiK + 10 + (tickerOn() ? 30 * uiK : 0)) * k}px`;   // below the event notice when it runs
     el.style.width = `${Math.round(tight ? cw - 12 : Math.min(320, cw * 0.55))}px`;
     el.hidden = false;
     const s = Math.min(1, Math.sqrt(0.29 * cw * ch / Math.max(1, el.offsetWidth * el.offsetHeight)));
@@ -5912,10 +6150,10 @@ function closePanel() { panelKind = null; $('panel').hidden = true; if (shareUrl
 $('panelClose').addEventListener('click', () => { closePanel(); syncMode(true); });
 const itemCanvas = (id, locked) => `<canvas width="128" height="128" data-item="${id}"${locked ? ' data-locked="1"' : ''}></canvas>`;
 // how big each decoration is drawn in a 128px picture, and how far down its foot sits
-const DECOR_FIT = { blackboard: [0.5, 62], flowervase: [0.72, 50], globe: [0.72, 52], house: [0.62, 70], lamp: [0.4, 120], plant: [0.95, 40], ball: [0.95, 20], duck: [1.05, 30], blocks: [0.9, 45], balloon: [0.4, 120], teddy: [0.85, 52], rug: [0.42, 4], aquarium: [0.7, 70], bed: [0.55, 22] };
+const DECOR_FIT = { noelsnowman: [0.5, 84], giftpile: [0.7, 46], blackboard: [0.5, 62], flowervase: [0.72, 50], globe: [0.72, 52], house: [0.62, 70], lamp: [0.4, 120], plant: [0.95, 40], ball: [0.95, 20], duck: [1.05, 30], blocks: [0.9, 45], balloon: [0.4, 120], teddy: [0.85, 52], rug: [0.42, 4], aquarium: [0.7, 70], bed: [0.55, 22] };
 const ACC_X = { bow: 40, flower: 40, monocle: 46, idoltail: 42 };
 // the 20/11 set's pictures: [scale, y of the anchor] in a 128px picture
-const ACC_FIT = { memcrown: [0.95, 96], aodai: [0.58, 58], uniform: [0.62, 60], bouquet: [0.95, 98], pencil: [0.7, 88], book: [0.95, 80], giftbox: [0.95, 86], wishcard: [0.95, 64], poemcard: [0.95, 64], idolmic: [0.62, 118], idolstick: [0.7, 106], idolfan: [0.72, 74] };
+const ACC_FIT = { memcrown: [0.95, 96], candycane: [0.9, 82], snowglobe: [0.95, 96], noelcard: [0.95, 66], aodai: [0.58, 58], uniform: [0.62, 60], bouquet: [0.95, 98], pencil: [0.7, 88], book: [0.95, 80], giftbox: [0.95, 86], wishcard: [0.95, 64], poemcard: [0.95, 64], idolmic: [0.62, 118], idolstick: [0.7, 106], idolfan: [0.72, 74] };
 function drawItemPicture(c, id) {
   const it = shopItem(id); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 128, 128);
   if (it.slot === 'decor') { const [k, off] = DECOR_FIT[id] || [0.6, 40]; c.setTransform(k, 0, 0, k, 64, 64 + off * k); drawDecorItem(id, 0, 0, 0); }
@@ -5947,7 +6185,7 @@ function drawItemCanvases() {
 }
 function renderPanel() {
   const s = state, body = $('panelBody'); if (!panelKind || !s) return;
-  const title = { quest: '📋 Nhiệm vụ', shop: '🛍️ Cửa hàng', closet: '👗 Tủ đồ', trip: '🎒 Đi phiêu lưu', train: '🎓 Dạy kỹ năng', album: '📷 Album', fish: '🐟 Bộ sưu tập cá', share: '🖼️ Thẻ khoe thú', visit: '🏡 Thăm nhà bạn bè',
+  const title = { quest: '📋 Nhiệm vụ', shop: '🛍️ Cửa hàng', closet: '👗 Tủ đồ', trip: '🎒 Đi phiêu lưu', train: '🎓 Dạy kỹ năng', album: '📷 Album', fish: '🐟 Bộ sưu tập cá', advent: '🎄 Lịch quà Noel', share: '🖼️ Thẻ khoe thú', visit: '🏡 Thăm nhà bạn bè',
     hood: '🏘️ Hàng xóm', gift: '🎁 Tặng quà', note: '✍️ Sổ lưu bút' }[panelKind];
   $('panelTitle').textContent = title;
   let h = '';
@@ -6030,7 +6268,7 @@ function renderPanel() {
       <div class="p-sec">Đang dùng</div>
       ${using.length ? `<div class="p-grid">${using.map(it => `<div class="p-item on">${itemCanvas(it.id)}<b>${it.name}</b>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Bé chưa đeo hay bày món nào.</p>'}
       <div class="p-acts" style="justify-content:flex-start">${tabs.map(([k, l]) => `<button class="p-btn${k === tab ? '' : ' alt'}" data-p="ctab:${k}">${l}</button>`).join('')}</div>
-      ${list.length ? `<div class="p-grid">${list.map(it => `<div class="p-item${(it.slot === 'decor' ? meta.decor.includes(it.id) : meta.wear[it.slot] === it.id) ? ' on' : ''}">${itemCanvas(it.id)}<b>${it.name}</b><small class="muted">${it.ev === 'champ' ? 'Kỷ lục toàn server' : 'Hộp ' + TIER_NAME[it.tier]}</small>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Chưa có món nào ở mục này.</p>'}
+      ${list.length ? `<div class="p-grid">${list.map(it => `<div class="p-item${(it.slot === 'decor' ? meta.decor.includes(it.id) : meta.wear[it.slot] === it.id) ? ' on' : ''}">${itemCanvas(it.id)}<b>${it.name}</b><small class="muted">${it.ev === 'champ' ? 'Kỷ lục toàn server' : it.ev === 'advent' ? 'Lịch quà Noel' : 'Hộp ' + TIER_NAME[it.tier]}</small>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Chưa có món nào ở mục này.</p>'}
       ${missing ? `<div class="p-row"><span>Còn <b>${missing}</b> món chưa có${tab === 'all' ? '' : ' ở mục này'}<small>Mở hộp bí mật để sưu tầm thêm.</small></span><button class="p-btn alt" data-p="goto:shop">🛍️ Cửa hàng</button></div>` : ''}`;
   }
   if (panelKind === 'trip') {
@@ -6069,6 +6307,7 @@ function renderPanel() {
       <p class="muted">Mỗi bạn đến chơi lần đầu trong ngày: bé vui hơn và được 5 xu.</p>`;
   }
   if (panelKind === 'fish') h = fishBookHtml();
+  if (panelKind === 'advent') h = adventHtml();   // the Noel gift calendar (15f)
   body.innerHTML = h; drawItemCanvases(); drawFishCanvases();
 }
 $('panelBody').addEventListener('click', async e => {
@@ -8748,6 +8987,7 @@ function drawScene(t) {
   const sp = curSp(), theme = themeOf(sp), tod = OUTDOOR.includes(theme) ? todNow() : 'day';
   drawBackdrop(theme, tod);
   drawGroundLive(t, theme, tod, weather.kind);
+  drawNoelSnow(t, theme);   // December (15f)
   drawRarityFX(t, sp.rarity);
 }
 function drawBadge() {
@@ -10336,7 +10576,7 @@ function render(ts) {
   drawVignette(); topSpace();
   if (state && state.hatched && state.alive && !game) {
     scaled(14, 14, drawHud); scaled(LW - 14, 14, drawHudInfo); drawEventTicker(t);
-    const cy = 14 + (teacherEvent() ? 72 : 42) * uiK;   // the memory champion, under the status bar (and the event notice when it runs)
+    const cy = 14 + (tickerOn() ? 72 : 42) * uiK;   // the memory champion, under the status bar (and the event notice when it runs)
     scaled(14, cy, () => drawMemChampion(t, 14, cy));
   }
   drawBanner();
@@ -10868,6 +11108,7 @@ function start(snap) {
     if (v) setTimeout(() => startVisit(v), 2500);
   }
   syncMode(true); renderSide(); renderDex();
+  adventNudge();   // December: today's Noel calendar door is still shut (15f)
   requestAnimationFrame(render);
   setTimeout(() => FX3D.start(), 1500);   // the 3D effects layer, if this device can take it (33a)
   setInterval(logic, 100);
@@ -10929,7 +11170,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261127120935';
+  const BUILD = '20261127125047';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
