@@ -1724,7 +1724,7 @@ function logic() {
     }
     const flying = phys.held || phys.air || !!talk || !!bubble;
     // a new item waiting to be unboxed
-    if (unboxQ.length && !anim && !idle && !game && !flying && !state.asleep && !state.trip && !house && !panelKind) { const u = unboxQ.shift(); pet.errand = null; pet.tx = pet.x; pet.td = pet.d; startAnim('unbox', 3000, { item: u.id, how: u.how, tier: u.tier || 0 }); setFace('surprised', 1200); say(u.how === 'box' ? `Mở ${BOXES[u.tier - 1].name.toLowerCase()}... trong đó có gì nhỉ?` : u.how === 'steal' ? 'Chiến lợi phẩm từ nhà hàng xóm! Mở ra xem nào...' : u.how === 'gift' ? 'Có hộp quà bạn bè tặng! Mở ra xem nào...' : u.how === 'fruit' ? 'Bên trong trái cây có quà! Mở ra xem nào...' : u.how === 'buy' ? 'Hàng về rồi! Mở hộp thôi...' : 'Một hộp quà bất ngờ! Mở ra xem nào...', 2500); }
+    if (unboxQ.length && !anim && !idle && !game && !flying && !state.asleep && !state.trip && !house && !panelKind) { const u = unboxQ.shift(); pet.errand = null; pet.tx = pet.x; pet.td = pet.d; startAnim('unbox', 3000, { item: u.id, how: u.how, tier: u.tier || 0 }); setFace('surprised', 1200); say(u.how === 'box' ? `Mở ${BOXES[u.tier - 1].name.toLowerCase()}... trong đó có gì nhỉ?` : u.how === 'steal' ? 'Chiến lợi phẩm từ nhà hàng xóm! Mở ra xem nào...' : u.how === 'gift' ? 'Có hộp quà bạn bè tặng! Mở ra xem nào...' : u.how === 'fruit' ? 'Bên trong trái cây có quà! Mở ra xem nào...' : u.how === 'buy' ? 'Hàng về rồi! Mở hộp thôi...' : u.how === 'champ' ? 'Quà cho người giữ kỷ lục toàn server! Mở ra xem nào...' : 'Một hộp quà bất ngờ! Mở ra xem nào...', 2500); }
     // chasing a rolling ball: keep heading for it; give up if the ball is put away
     if (pet.errand === 'kick') { if ((meta.decor || []).includes('ball')) { pet.tx = ballSpot(R); pet.td = DECOR_D.ball + 4; } else pet.errand = null; }
     if (pet.errand && pet.errand !== 'kick' && pet.errand !== 'pick' && !(meta.decor || []).includes(Object.keys(PLAY_WITH).find(k => PLAY_WITH[k] === pet.errand))) pet.errand = null;
@@ -2936,7 +2936,7 @@ const MEM_LEVELS = [[10, 'Dễ', '#40c057'], [15, 'Vừa', '#fab005'], [20, 'Kh�
 Object.defineProperty(GAME_BUTTONS, 'memory', { enumerable: true, get: () => game && game.type === 'memory' && game.d.pick ? MEM_LEVELS.map(([n]) => 'm' + n) : [] });
 Object.assign(ICON_LABEL, { 'g-memory': 'Lật thẻ tìm cặp', m10: 'Dễ: 10 cặp hình', m15: 'Vừa: 15 cặp hình', m20: 'Khó: 20 cặp hình', m25: 'Siêu khó: 25 cặp hình' });
 Object.assign(EMO_ICON, { 'g-memory': '🎴', m10: '🟢', m15: '🟡', m20: '🟠', m25: '🔴' });
-const MEM_FLIP = 260, MEM_RECORD_XU = 100;
+const MEM_FLIP = 260, MEM_RECORD_XU = 100, MEM_CHAMP_XU = 300;   // beating my own record / the whole server's (crown 15e)
 const memBest = n => (meta.memRec || {})[n] || 0;
 const memThumbs = {};
 function memThumb(sp) {
@@ -3022,7 +3022,12 @@ function memWin() {
     const was = memChamp(P);
     Net.rpc('submit_memory', { p_pairs: P, p_moves: d.moves }).then(memChampsLoad).then(() => {
       const c = memChamp(P);
-      if (c && c.username === Net.username && (!was || was.username !== Net.username || was.moves > c.moves)) { FX3D.burst('record'); queueBanner({ title: 'Kỷ lục toàn server!', sub: `Bạn đứng đầu mức ${P} cặp với ${c.moves} lượt`, color: MEM_LEVELS.find(([k]) => k === P)[2], dur: 5000 }); Sound.play('win'); }
+      if (c && c.username === Net.username && (!was || was.username !== Net.username || was.moves > c.moves)) {
+        // the server record: 300 coins every time it is set (it only gets lower), and the crown the first time
+        giveCoins(MEM_CHAMP_XU); const crown = !meta.owned.includes('memcrown');
+        if (crown) { meta.owned.push('memcrown'); gotItem('memcrown', 'champ'); }
+        saveMeta(); save(); renderSide();
+        FX3D.burst('record'); queueBanner({ title: 'Kỷ lục toàn server!', sub: `Đứng đầu mức ${P} cặp (${c.moves} lượt): +${MEM_CHAMP_XU} xu` + (crown ? ' và Vương miện Vua Trí Nhớ!' : ''), color: MEM_LEVELS.find(([k]) => k === P)[2], dur: 5000 }); Sound.play('win'); }
     }).catch(() => {});
   }
 }
@@ -3106,6 +3111,10 @@ GAMES.memory.draw = t => {
   if (d.pick) {
     // choosing a level: four big buttons, each with its record
     ctx.textAlign = 'center'; ctx.fillText('🎴 Chọn độ khó', L.cx, L.hudY + (L.tall ? 40 : 20));
+    // what the server record pays, under the title, so players know what they are playing for
+    ctx.font = `700 ${L.tall ? 30 : 17}px "Be Vietnam Pro", sans-serif`; ctx.fillStyle = '#c2410c';
+    ctx.fillText(`👑 Phá kỷ lục toàn server: +${MEM_CHAMP_XU} xu và Vương miện Vua Trí Nhớ`, L.cx, L.hudY + (L.tall ? 92 : 48));
+    ctx.font = `800 ${fs}px "Be Vietnam Pro", sans-serif`; ctx.fillStyle = '#7a4b1e';
     memPickRects(L).forEach(([x, y, w, h], i) => {
       const [n, name, col] = MEM_LEVELS[i], b = memBest(n), hover = 1 + Math.sin(t * 3 + i) * 0.015;
       ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(hover, hover);
@@ -3113,7 +3122,9 @@ GAMES.memory.draw = t => {
       rr(-w / 2 + 8, -h / 2 + 8, w - 16, h * 0.36, h * 0.18, 'rgba(255,255,255,.18)');
       ctx.textAlign = 'center'; ctx.fillStyle = '#ffffff';
       ctx.font = `800 ${L.tall ? 64 : 40}px "Baloo 2", sans-serif`; ctx.fillText(`${n} cặp`, 0, -h * 0.14);
-      ctx.font = `700 ${L.tall ? 34 : 21}px "Be Vietnam Pro", sans-serif`; ctx.fillText(b ? `${name} · 🏆 ${b} lượt` : name, 0, h * 0.24);
+      const ch = memChamp(n);
+      ctx.font = `700 ${L.tall ? 34 : 21}px "Be Vietnam Pro", sans-serif`; ctx.fillText(b ? `${name} · 🏆 ${b} lượt` : name, 0, h * (ch ? 0.12 : 0.24));
+      if (ch) { ctx.font = `700 ${L.tall ? 28 : 17}px "Be Vietnam Pro", sans-serif`; ctx.fillText(`👑 @${ch.username}: ${ch.moves} lượt`, 0, h * 0.34); }
       ctx.restore();
     });
     return;
@@ -4438,6 +4449,27 @@ Object.assign(ACC_FX, {
   const art = TEACHER_ART[id], fx = ACC_FX[id], big = f => t => { ctx.save(); ctx.scale(1.35, 1.35); f(t); ctx.restore(); };
   TEACHER_ART[id] = big(art); ACC_FX[id] = big(fx);
 });
+/* ---------- the memory game's server-record prize: a crown only record holders get ----------
+   Becoming the top of the whole server at a memory level (12b) pays MEM_CHAMP_XU and, the first time, gives this crown.
+   No box, fruit or present gives it (ev 'champ'); it stays in the wardrobe for good, even after someone beats the record. */
+SHOP.push({ id: 'memcrown', name: 'Vương miện Vua Trí Nhớ', slot: 'head', tier: 7, ev: 'champ' });
+Object.assign(TEACHER_ART, {
+  memcrown() {
+    // a gold band with five points, little cards on the points and a big card-shaped gem in the middle
+    const g = ctx.createLinearGradient(0, -60, 0, 4); g.addColorStop(0, '#ffe066'); g.addColorStop(1, '#f08c00');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-50, 4);
+    [[-56, -40], [-28, -14], [-14, -52], [0, -20], [14, -52], [28, -14], [56, -40], [50, 4]].forEach(([a, b]) => ctx.lineTo(a, b));
+    ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#b35c00'; ctx.lineWidth = 3; ctx.stroke();
+    rr(-50, -6, 100, 12, 5, '#d9480f'); for (let i = 0; i < 6; i++) ell(-40 + i * 16, 0, 3.5, 3.5, '#fff3bf');
+    [[-56, -40, -0.3, '#4dabf7'], [-14, -52, -0.15, '#ff6b9e'], [14, -52, 0.15, '#51cf66'], [56, -40, 0.3, '#b197fc']].forEach(([x, y, r, c]) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(r); rr(-7, -10, 14, 18, 3, '#ffffff'); rr(-5, -8, 10, 14, 2, c); ctx.restore();
+    });
+    ctx.save(); ctx.translate(0, -26); rr(-12, -15, 24, 30, 5, '#ffffff'); rr(-9, -12, 18, 24, 4, '#e64980');
+    heartPath(0, 2, 7); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.moveTo(-44, -4); ctx.lineTo(-48, -30); ctx.lineTo(-36, -12); ctx.closePath(); ctx.fill();
+  },
+});
+Object.assign(ACC_FX, { memcrown: t => { glow(0, -26, 34, '#ffe066', 0.25 + 0.15 * Math.sin(t * 3)); twinkle(-30, -50, 7, t, 0); twinkle(34, -46, 6, t, 1.8); twinkle(0, -60, 8, t, 3.1); } });
 // where each decoration stands in the yard (the ball moves, this is just where it starts)
 const DECOR_X = { house: 140, lamp: 290, bed: 420, plant: 530, balloon: 610, rug: 660, ball: 700, teddy: 780, blocks: 880, duck: 990, aquarium: 1100, blackboard: 760, flowervase: 470, globe: 1130 };
 // and how far back (its depth in the top-down yard): the tall things at the back, the small toys in front
@@ -5883,7 +5915,7 @@ const itemCanvas = (id, locked) => `<canvas width="128" height="128" data-item="
 const DECOR_FIT = { blackboard: [0.5, 62], flowervase: [0.72, 50], globe: [0.72, 52], house: [0.62, 70], lamp: [0.4, 120], plant: [0.95, 40], ball: [0.95, 20], duck: [1.05, 30], blocks: [0.9, 45], balloon: [0.4, 120], teddy: [0.85, 52], rug: [0.42, 4], aquarium: [0.7, 70], bed: [0.55, 22] };
 const ACC_X = { bow: 40, flower: 40, monocle: 46, idoltail: 42 };
 // the 20/11 set's pictures: [scale, y of the anchor] in a 128px picture
-const ACC_FIT = { aodai: [0.58, 58], uniform: [0.62, 60], bouquet: [0.95, 98], pencil: [0.7, 88], book: [0.95, 80], giftbox: [0.95, 86], wishcard: [0.95, 64], poemcard: [0.95, 64], idolmic: [0.62, 118], idolstick: [0.7, 106], idolfan: [0.72, 74] };
+const ACC_FIT = { memcrown: [0.95, 96], aodai: [0.58, 58], uniform: [0.62, 60], bouquet: [0.95, 98], pencil: [0.7, 88], book: [0.95, 80], giftbox: [0.95, 86], wishcard: [0.95, 64], poemcard: [0.95, 64], idolmic: [0.62, 118], idolstick: [0.7, 106], idolfan: [0.72, 74] };
 function drawItemPicture(c, id) {
   const it = shopItem(id); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 128, 128);
   if (it.slot === 'decor') { const [k, off] = DECOR_FIT[id] || [0.6, 40]; c.setTransform(k, 0, 0, k, 64, 64 + off * k); drawDecorItem(id, 0, 0, 0); }
@@ -5998,7 +6030,7 @@ function renderPanel() {
       <div class="p-sec">Đang dùng</div>
       ${using.length ? `<div class="p-grid">${using.map(it => `<div class="p-item on">${itemCanvas(it.id)}<b>${it.name}</b>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Bé chưa đeo hay bày món nào.</p>'}
       <div class="p-acts" style="justify-content:flex-start">${tabs.map(([k, l]) => `<button class="p-btn${k === tab ? '' : ' alt'}" data-p="ctab:${k}">${l}</button>`).join('')}</div>
-      ${list.length ? `<div class="p-grid">${list.map(it => `<div class="p-item${(it.slot === 'decor' ? meta.decor.includes(it.id) : meta.wear[it.slot] === it.id) ? ' on' : ''}">${itemCanvas(it.id)}<b>${it.name}</b><small class="muted">Hộp ${TIER_NAME[it.tier]}</small>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Chưa có món nào ở mục này.</p>'}
+      ${list.length ? `<div class="p-grid">${list.map(it => `<div class="p-item${(it.slot === 'decor' ? meta.decor.includes(it.id) : meta.wear[it.slot] === it.id) ? ' on' : ''}">${itemCanvas(it.id)}<b>${it.name}</b><small class="muted">${it.ev === 'champ' ? 'Kỷ lục toàn server' : 'Hộp ' + TIER_NAME[it.tier]}</small>${btn(it)}</div>`).join('')}</div>` : '<p class="muted">Chưa có món nào ở mục này.</p>'}
       ${missing ? `<div class="p-row"><span>Còn <b>${missing}</b> món chưa có${tab === 'all' ? '' : ' ở mục này'}<small>Mở hộp bí mật để sưu tầm thêm.</small></span><button class="p-btn alt" data-p="goto:shop">🛍️ Cửa hàng</button></div>` : ''}`;
   }
   if (panelKind === 'trip') {
@@ -10897,7 +10929,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261127115728';
+  const BUILD = '20261127120935';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
