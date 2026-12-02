@@ -3426,7 +3426,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('dexPop
 // things that outlive one pet (streak, quests, bought items, album) are kept apart from the pet's own save
 const META_KEY = 'thu-ao-meta-v1';
 const SITE_HOST = 'thubotui.vercel.app';   // the game's public address
-const defaultMeta = () => ({ streak: { day: '', n: 0 }, quests: { day: '', list: [], bonus: false }, owned: [], wear: {}, decor: [], album: [], gifts: {}, visits: {}, bank: 0, notify: false, greet: '' });
+const defaultMeta = () => ({ streak: { day: '', n: 0 }, quests: { day: '', list: [], bonus: false }, owned: [], auras: [], wear: {}, decor: [], album: [], gifts: {}, visits: {}, bank: 0, notify: false, greet: '' });
 function loadMeta() { try { return Object.assign(defaultMeta(), JSON.parse(localStorage.getItem(META_KEY)) || {}); } catch (e) { return defaultMeta(); } }
 let meta = loadMeta();
 // photos can fill the browser's storage: drop the oldest and try again
@@ -3799,6 +3799,7 @@ function drawWear(x, cy, ry, R, t) {
   at(w.head, (x + faceAt.x) / 2, cy - ry * 0.93);
   // the greeting card's popup floats above the head (and any hat), out of the way of a chat bubble
   if (w.wish && !talk && !(bubble && bubble.start)) drawWishPopup((x + faceAt.x) / 2, cy - ry - R * (w.head ? 0.95 : 0.4), t, w.wish);
+  drawAura(w.aura, x, cy, ry, R, t, 1);   // the front half of a bought aura (15g); the back half is drawn before the body
 }
 // o: live state while the pet plays (ball spin and bounce, plant sway and flower, someone peeking out of the house)
 function drawDecorItem(id, x, y, t, name = state ? state.name : '', o = {}) {
@@ -4726,6 +4727,193 @@ function drawNoelSnow(t, theme) {
 }
 const NOEL_TREE = { x: 640, d: 436 };   // back middle: in sight on phones too
 const noelTreeItem = t => ({ d: NOEL_TREE.d, draw: () => atDepth(NOEL_TREE.x, NOEL_TREE.d, () => noelTree(NOEL_TREE.x, GROUND + 6, 1, t)) });
+/* ---------- Hiệu ứng đặc biệt: auras bought outright with coins (December 2026, a way to spend big savings) ----------
+   Not in any box: the shop sells them one by one, 300 to 6000 xu. Owned ids in meta.auras, the one switched on in
+   meta.wear.aura (so live visitors see it through Live.info). Everything is worked out from t alone (no particles),
+   so the same drawing works for my pet, friends' pets, the share card and the shop picture.
+   drawAura(id, x, cy, ry, R, t, L): L 0 = behind the pet (called before drawCreature), 1 = in front (from drawWear). */
+const AURAS = [
+  { id: 'bubbles', name: 'Bong bóng xà phòng', cost: 300 },
+  { id: 'hearts', name: 'Tim bay lơ lửng', cost: 500 },
+  { id: 'butterfly', name: 'Đàn bướm nhỏ', cost: 800 },
+  { id: 'petals', name: 'Mưa hoa anh đào', cost: 1200 },
+  { id: 'fireflies', name: 'Đom đóm phép thuật', cost: 1500 },
+  { id: 'stars', name: 'Vòng sao lấp lánh', cost: 2000 },
+  { id: 'rainbow', name: 'Cầu vồng sau lưng', cost: 3000 },
+  { id: 'halo', name: 'Hào quang thiên thần', cost: 4000 },
+  { id: 'galaxy', name: 'Dải ngân hà', cost: 6000 },
+];
+const auraOf = id => AURAS.find(a => a.id === id);
+// n things going round the pet on a tilted ellipse; the half nearer to us is drawn in front
+function auOrbit(L, n, spd, cx, cy, rx, ry, t, fn) {
+  for (let i = 0; i < n; i++) {
+    const a = t * spd + i * TAU / n, s = Math.sin(a);
+    if ((s > 0 ? 1 : 0) === L) fn(cx + Math.cos(a) * rx, cy + s * ry, 0.78 + 0.22 * s, i);
+  }
+}
+const AURA_ART = {
+  bubbles(L, x, cy, ry, R, t) {
+    const feet = cy + ry;
+    for (let i = 0; i < 10; i++) {
+      if (i % 2 !== L) continue;
+      const p = (t * 0.32 + i / 10) % 1, bx = x + Math.sin(i * 2.3) * R * 1.15 + Math.sin(t * 1.6 + i) * R * 0.14, by = feet - R * 0.2 - p * R * 2.7;
+      const r = R * (0.13 + 0.06 * (i % 3)) * (0.6 + p * 0.6);
+      ctx.globalAlpha = Math.min(1, (1 - p) * 4, p * 8);
+      ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.fillStyle = 'rgba(220,245,255,.3)'; ctx.fill();
+      ctx.strokeStyle = `hsla(${(t * 60 + i * 45) % 360},90%,80%,.95)`; ctx.lineWidth = Math.max(1.5, r * 0.12); ctx.stroke();
+      ell(bx - r * 0.35, by - r * 0.4, r * 0.28, r * 0.15, 'rgba(255,255,255,.95)', -0.6);
+    }
+    ctx.globalAlpha = 1;
+  },
+  hearts(L, x, cy, ry, R, t) {
+    const cols = ['#ff4d6d', '#ff8fab', '#f783ac', '#e64980'];
+    for (let i = 0; i < 9; i++) {
+      if ((i % 3 === 0 ? 0 : 1) !== L) continue;
+      const p = (t * 0.28 + i / 9) % 1, hx = x + Math.sin(i * 1.9 + 0.5) * R * 1.2 + Math.sin(t * 2 + i * 1.3) * R * 0.18, hy = cy + ry * 0.5 - p * R * 2.4;
+      ctx.globalAlpha = Math.min(1, (1 - p) * 3, p * 6);
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(Math.sin(t * 2.5 + i) * 0.3);
+      heartPath(0, 0, R * (0.17 + 0.05 * (i % 2)) * (1 + Math.sin(t * 6 + i) * 0.08)); ctx.fillStyle = cols[i % 4]; ctx.fill();
+      ell(-R * 0.04, -R * 0.03, R * 0.025, R * 0.016, 'rgba(255,255,255,.8)', -0.6);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  },
+  butterfly(L, x, cy, ry, R, t) {
+    auOrbit(L, 4, 0.9, x, cy - ry * 0.3, R * 1.35, R * 0.4, t, (bx, by, sc, i) => {
+      ctx.save(); ctx.translate(bx, by + Math.sin(t * 3 + i * 2) * R * 0.15); ctx.scale(R / 100 * 1.3 * sc, R / 100 * 1.3 * sc);
+      if (i === 1) ctx.filter = 'hue-rotate(160deg)'; else if (i === 2) ctx.filter = 'hue-rotate(250deg)'; else if (i === 3) ctx.filter = 'hue-rotate(80deg)';
+      drawButterfly(0, 0, t + i * 0.7); ctx.filter = 'none'; ctx.restore();
+    });
+  },
+  petals(L, x, cy, ry, R, t) {
+    const top = cy - ry - R * 0.9, span = ry * 2 + R * 1.0;
+    for (let i = 0; i < 18; i++) {
+      if (i % 2 !== L) continue;
+      const p = (t * 0.22 + i / 18) % 1, px = x + ((i * 0.377) % 1 - 0.5) * R * 3 + Math.sin(t * 1.3 + i * 2) * R * 0.25, py = top + p * span;
+      ctx.globalAlpha = Math.min(1, (1 - p) * 5, p * 6);
+      ell(px, py, R * 0.12, R * 0.07, i % 3 ? '#ffc9de' : '#ffdeeb', t * 2 + i);
+      ell(px, py, R * 0.045, R * 0.025, '#f783ac', t * 2 + i);
+    }
+    ctx.globalAlpha = 1;
+  },
+  fireflies(L, x, cy, ry, R, t) {
+    for (let i = 0; i < 14; i++) {
+      if (i % 2 !== L) continue;
+      const fx = x + Math.sin(t * 0.7 * (1 + i * 0.13) + i * 1.7) * R * 1.45, fy = cy - R * 0.2 + Math.cos(t * 0.9 * (1 + i * 0.11) + i) * R * 1.05;
+      const a = 0.35 + 0.65 * Math.max(0, Math.sin(t * 2.6 + i * 2.1));
+      glow(fx, fy, R * 0.42, '#c0eb75', 0.95 * a); ell(fx, fy, R * 0.05, R * 0.05, `rgba(255,255,220,${0.5 + a * 0.5})`);
+    }
+  },
+  stars(L, x, cy, ry, R, t) {
+    auOrbit(L, 8, 1.3, x, cy + ry * 0.2, R * 1.4, R * 0.32, t, (sx, sy, sc, i) => {
+      if (L) glow(sx, sy, R * 0.28 * sc, '#ffe066', 0.5);
+      starPath(sx, sy, R * 0.11 * sc, 0.45); ctx.fillStyle = i % 2 ? '#ffd43b' : '#fff3bf'; ctx.fill();
+      ctx.strokeStyle = '#f59f00'; ctx.lineWidth = R * 0.012; ctx.stroke();
+    });
+    if (L) for (let i = 0; i < 4; i++) twinkle(x + Math.cos(i * 1.6) * R * 1.1, cy - ry * 0.6 + Math.sin(i * 2.2) * R * 0.5, R * 0.08, t, i * 1.4);
+  },
+  rainbow(L, x, cy, ry, R, t) {
+    const feet = cy + ry, r0 = R * 1.85, cols = ['#ff6b6b', '#ffa94d', '#ffe066', '#69db7c', '#4dabf7', '#9775fa'];
+    if (!L) {
+      ctx.lineWidth = R * 0.11; ctx.lineCap = 'butt';
+      cols.forEach((c, i) => { ctx.globalAlpha = 0.62 + 0.15 * Math.sin(t * 2 + i * 0.6); ctx.strokeStyle = c; ctx.beginPath(); ctx.arc(x, feet, r0 - i * R * 0.1, Math.PI, TAU); ctx.stroke(); });
+      ctx.globalAlpha = 1; ctx.lineCap = 'round';
+      return;
+    }
+    // little clouds where it touches the ground, and glints running along it
+    for (const sd of [-1, 1]) { const cx = x + sd * (r0 - R * 0.25); ell(cx, feet - R * 0.08, R * 0.32, R * 0.16, '#ffffff'); ell(cx - R * 0.15, feet - R * 0.18, R * 0.17, R * 0.15, '#ffffff'); ell(cx + R * 0.14, feet - R * 0.2, R * 0.19, R * 0.17, '#f8f9fa'); }
+    for (let i = 0; i < 3; i++) { const a = Math.PI + ((t * 0.25 + i / 3) % 1) * Math.PI; twinkle(x + Math.cos(a) * (r0 - R * 0.25), feet + Math.sin(a) * (r0 - R * 0.25), R * 0.1, t * 2, i * 2); }
+  },
+  halo(L, x, cy, ry, R, t) {
+    if (!L) {
+      // slow golden rays turning behind the body
+      const c = cy - ry * 0.1, rr2 = R * 2;
+      glow(x, c, rr2, '#fff3bf', 0.55);
+      ctx.save(); ctx.translate(x, c); ctx.rotate(t * 0.25);
+      const g = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, rr2); g.addColorStop(0, 'rgba(255,224,102,.45)'); g.addColorStop(1, 'rgba(255,224,102,0)'); ctx.fillStyle = g;
+      for (let i = 0; i < 12; i++) { const a = i * TAU / 12; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, rr2, a - 0.09, a + 0.09); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      return;
+    }
+    const hy = cy - ry - R * 0.42 + Math.sin(t * 2) * R * 0.05;
+    glow(x, hy, R * 0.75, '#ffe066', 0.45);
+    ctx.lineWidth = R * 0.08; ctx.strokeStyle = '#fcc419'; ctx.beginPath(); ctx.ellipse(x, hy, R * 0.5, R * 0.14, 0, 0, TAU); ctx.stroke();
+    ctx.lineWidth = R * 0.03; ctx.strokeStyle = '#fff9db'; ctx.beginPath(); ctx.ellipse(x, hy - R * 0.015, R * 0.5, R * 0.13, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    for (let i = 0; i < 3; i++) twinkle(x + (i - 1) * R * 0.45, hy - R * 0.12 + (i % 2) * R * 0.2, R * 0.08, t, i * 1.9);
+  },
+  galaxy(L, x, cy, ry, R, t) {
+    const c = cy - ry * 0.1;
+    if (!L) {
+      glow(x - R * 0.4, c - R * 0.3, R * 1.5, '#9775fa', 0.4); glow(x + R * 0.5, c + R * 0.1, R * 1.4, '#4dabf7', 0.35); glow(x, c - R * 0.6, R * 1.0, '#f783ac', 0.25);
+      for (let i = 0; i < 14; i++) { const sx = x + Math.sin(i * 12.9898) * R * 1.8, sy = c + Math.sin(i * 78.233) * R * 1.3, a = 0.3 + 0.7 * Math.max(0, Math.sin(t * 2 + i)); ell(sx, sy, R * 0.02, R * 0.02, `rgba(255,255,255,${a})`); }
+    }
+    const planets = [
+      { spd: 0.8, rx: 1.55, ry: 0.42, ph: 0, r: 0.17, col: '#ffa94d', ring: true },
+      { spd: 1.25, rx: 1.2, ry: 0.32, ph: 2.1, r: 0.1, col: '#74c0fc' },
+      { spd: 0.55, rx: 1.8, ry: 0.5, ph: 4.2, r: 0.13, col: '#f783ac' },
+    ];
+    planets.forEach((P, i) => {
+      const a = t * P.spd + P.ph, s = Math.sin(a); if ((s > 0 ? 1 : 0) !== L) return;
+      const px = x + Math.cos(a) * R * P.rx, py = c + s * R * P.ry, pr = R * P.r * (0.8 + 0.2 * s);
+      if (P.ring) { ctx.strokeStyle = 'rgba(255,236,179,.9)'; ctx.lineWidth = pr * 0.25; ctx.beginPath(); ctx.ellipse(px, py, pr * 1.8, pr * 0.5, -0.35, Math.PI, TAU); ctx.stroke(); }
+      const g = ctx.createRadialGradient(px - pr * 0.4, py - pr * 0.4, pr * 0.1, px, py, pr); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, P.col); g.addColorStop(1, shade(P.col, -0.35));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
+      if (P.ring) { ctx.strokeStyle = 'rgba(255,236,179,.95)'; ctx.lineWidth = pr * 0.25; ctx.beginPath(); ctx.ellipse(px, py, pr * 1.8, pr * 0.5, -0.35, 0, Math.PI); ctx.stroke(); }
+    });
+    if (L) for (let i = 0; i < 3; i++) twinkle(x + (i - 1) * R * 1.1, c - R * 0.9 + (i % 2) * R * 0.4, R * 0.09, t, i * 2.3);
+  },
+};
+function drawAura(id, x, cy, ry, R, t, L) {
+  const f = id && AURA_ART[id]; if (!f) return;
+  ctx.save(); f(L, x, cy, ry, R, t); ctx.restore();
+}
+// the shop section: buy outright (a second tap confirms, so a child doesn't spend thousands by accident), then switch on or off
+function auraShopHtml() {
+  const s = state, mine = meta.auras || [], ask = renderPanel.auraAsk;
+  return `<div class="p-sec">✨ Hiệu ứng đặc biệt · mua thẳng, không may rủi</div>
+    <p class="muted">Hiệu ứng bay quanh bé ở mọi nơi, bạn bè sang nhà cũng nhìn thấy. Mỗi lúc bật 1 hiệu ứng, mua rồi dùng mãi cho mọi bé thú sau này. Đã có ${mine.length}/${AURAS.length}.</p>
+    <div class="p-grid">` + AURAS.map(A => {
+      const have = mine.includes(A.id), on = meta.wear.aura === A.id;
+      const btn = have ? `<button class="p-btn${on ? ' alt' : ''}" data-p="${on ? 'auraoff' : 'auraon'}:${A.id}">${on ? 'Tắt' : 'Bật'}</button>`
+        : ask === A.id ? `<button class="p-btn" data-p="aurabuy:${A.id}">Bấm lần nữa để mua</button>`
+        : `<button class="p-btn" data-p="auraask:${A.id}"${s.coins < A.cost ? ' disabled' : ''}>Mua · ${A.cost} xu</button>`;
+      return `<div class="p-item${on ? ' on' : ''}"><canvas width="128" height="128" data-aura="${A.id}"></canvas><b>${A.name}</b><small class="muted">${have ? (on ? 'Đang bật' : 'Đã có') : A.cost + ' xu'}</small>${btn}</div>`;
+    }).join('') + '</div>';
+}
+function auraCmd(cmd, id) {
+  const A = auraOf(id), s = state; if (!A || !s) return;
+  meta.auras = meta.auras || [];
+  renderPanel.auraAsk = cmd === 'auraask' ? id : null;
+  if (cmd === 'aurabuy' && !meta.auras.includes(id)) {
+    if (s.coins < A.cost) { say(`Chưa đủ xu mua ${A.name.toLowerCase()} (${A.cost} xu).`, 3500); return; }
+    s.coins -= A.cost; meta.auras.push(id); meta.wear.aura = id;
+    log(`Mua hiệu ứng ${A.name.toLowerCase()} (-${A.cost} xu).`);
+    Sound.play('win'); FX3D.burst('box'); setFace('love', 2000); setEmote('heart', 2000);
+    queueBanner({ title: 'Hiệu ứng mới!', sub: `${s.name} có ${A.name.toLowerCase()} rồi`, color: '#7048e8', dur: 4500 });
+    closePanel(); saveMeta(); save(); return;   // close the shop so the new aura shows round the pet
+  }
+  if (cmd === 'auraon' && meta.auras.includes(id)) { meta.wear.aura = id; setFace('love', 1500); say(`${s.name} bật ${A.name.toLowerCase()}, lung linh quá!`, 3000); saveMeta(); }
+  if (cmd === 'auraoff') { meta.wear.aura = ''; saveMeta(); }
+}
+// moving pictures in the shop: my own pet with each aura, redrawn while the shop is open
+let auraTimer = 0;
+function drawAuraCanvases() {
+  const draw = () => {
+    const list = panelKind === 'shop' ? $('panelBody').querySelectorAll('canvas[data-aura]') : [];
+    if (!list.length || !state || !state.hatched) { clearInterval(auraTimer); auraTimer = 0; return; }
+    const sp = curSp(), def = curDef(), R = def.R, ry = R * 0.9, k = 118 / (R * 3.9), t = performance.now() / 1000, prev = ctx, keepFace = { ...faceAt }, mine = meta.wear;
+    list.forEach(cnv => {
+      const c = cnv.getContext('2d'), id = cnv.dataset.aura, cy = -ry - legLift(sp, def, R);
+      ctx = c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 128, 128); c.setTransform(k, 0, 0, k, 64, 114);
+      meta.wear = { ...mine, aura: id };
+      drawAura(id, 0, cy, ry, R, t, 0);
+      drawCreature({ x: 0, cy, rx: R, ry, R, gy: 0, sp, def, t, md: 'happy', look: 0, lookY: 0, wag: 2, dir: 1, sick: false, asleep: false, hop: 0, mo: { step: 0, stride: 0, yaw: 0 }, wear: meta.wear });
+      drawWear(0, cy, ry, R, t);
+    });
+    meta.wear = mine; ctx = prev; faceAt = keepFace;
+  };
+  draw(); if (!auraTimer) auraTimer = setInterval(draw, 120);
+}
 // where each decoration stands in the yard (the ball moves, this is just where it starts)
 const DECOR_X = { house: 140, lamp: 290, bed: 420, plant: 530, balloon: 610, rug: 660, ball: 700, teddy: 780, blocks: 880, duck: 990, aquarium: 1100, blackboard: 760, flowervase: 470, globe: 1130, noelsnowman: 1010, giftpile: 360 };
 // and how far back (its depth in the top-down yard): the tall things at the back, the small toys in front
@@ -5412,6 +5600,7 @@ function drawVisitor(t, dt) {
   v.yaw = turnToward(v.yaw || 0, walking ? dir * 1.35 : 0, dt);
   ell(v.x, GROUND + 4, R * 0.85, R * 0.16, 'rgba(30,20,10,.2)');
   const keep = { ...faceAt };
+  drawAura((v.wear || {}).aura, v.x, cy, ry, R, t, 0);
   ctx.save(); if (v.variant && VARIANT[v.variant]) ctx.filter = VARIANT[v.variant].filter;
   drawCreature({ x: v.x, cy, rx: R, ry, R, gy: GROUND, sp: v.sp, def, t, md: 'happy', look: dir * 0.7, lookY: 0, wag: 2, dir, sick: false, asleep: false, hop, mo: { step: t * 9, stride: walking ? 1 : 0, yaw: v.yaw }, wear: v.wear || {} });
   ctx.filter = 'none'; const mine = meta.wear; meta.wear = v.wear || {}; drawWear(v.x, cy, ry, R, t); meta.wear = mine; ctx.restore();
@@ -6204,6 +6393,7 @@ setInterval(() => { if (Live.rps && Live.rps.stage !== 'done' && Live.rps.stage 
 function drawCreatureAt(sp, idx, x, R, t, md, dir, wear, variant, walkHop = 0, yaw = 0) {
   const def = sp.stages[Math.max(0, Math.min(sp.stages.length - 1, idx))], Rr = (R || def.R) * petScale(), bob = walkHop || Math.max(0, Math.sin(t * 2.6) - 0.5) * 24, ry = Rr * 0.9, cy = GROUND - ry - bob - legLift(sp, def, Rr);
   ell(x, GROUND + 4, Rr * 0.85, Rr * 0.16, 'rgba(12,8,4,.32)');
+  drawAura((wear || {}).aura, x, cy, ry, Rr, t, 0);
   ctx.save(); if (variant && VARIANT[variant]) ctx.filter = VARIANT[variant].filter;
   drawCreature({ x, cy, rx: Rr, ry, R: Rr, gy: GROUND, sp, def, t, md, look: dir * 0.5, lookY: 0, wag: md === 'angry' ? 0.4 : 2, dir, sick: false, asleep: false, hop: bob, mo: { step: t * 9, stride: walkHop ? 1 : 0, yaw }, wear: wear || {} });
   ctx.filter = 'none'; const mine = meta.wear; meta.wear = wear || {}; drawWear(x, cy, ry, Rr, t); meta.wear = mine; ctx.restore();
@@ -6286,6 +6476,7 @@ function drawItemCanvases() {
     const c = cnv.getContext('2d'), prev = ctx; ctx = c; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 128, 128);
     const tier = +cnv.dataset.box, B = BOXES[tier - 1]; glow(64, 62, 64, B.lid, 0.45); drawBox(tier, 64, 112, 1); ctx = prev;
   });
+  drawAuraCanvases();   // the moving aura pictures in the shop (15g)
 }
 function renderPanel() {
   const s = state, body = $('panelBody'); if (!panelKind || !s) return;
@@ -6360,7 +6551,7 @@ function renderPanel() {
       <div class="p-grid">` +
       BOXES.filter(boxInSeason).map(B => { const all = SHOP.filter(i => i.tier === B.tier), have = all.filter(i => meta.owned.includes(i.id)).length, full = have >= all.length;
         return `<div class="p-item"><canvas width="128" height="128" data-box="${B.tier}"></canvas><b>${B.name}</b><small class="muted">Đã có ${have}/${all.length} món</small><button class="p-btn" data-p="box:${B.tier}"${full || s.coins < B.cost ? ' disabled' : ''}>${full ? 'Đủ bộ ✓' : `Mở · ${B.cost} xu`}</button></div>`; }).join('') +
-      `</div><div class="p-row"><span>👗 Bạn đã sưu tầm <b>${owned}/${SHOP.length}</b> món<small>Xem, đeo và bày đồ trong Tủ đồ.</small></span><button class="p-btn" data-p="goto:closet">Mở tủ đồ</button></div>`;
+      `</div>` + auraShopHtml() + `<div class="p-row"><span>👗 Bạn đã sưu tầm <b>${owned}/${SHOP.length}</b> món<small>Xem, đeo và bày đồ trong Tủ đồ.</small></span><button class="p-btn" data-p="goto:closet">Mở tủ đồ</button></div>`;
   }
   if (panelKind === 'closet') {
     // the wardrobe: what is worn and displayed now, then everything owned, filtered by kind
@@ -6422,6 +6613,7 @@ $('panelBody').addEventListener('click', async e => {
   // (a quest's "Nhận" carries the quest id; the gifts button in the neighbours panel is a bare "claim", handled below)
   if (cmd === 'claim' && arg) { claimQuest(arg); renderPanel(); renderSide(); syncMode(true); return; }
   if (cmd === 'wclaim') { claimQuest(arg, true); renderPanel(); renderSide(); syncMode(true); return; }
+  if (cmd.startsWith('aura')) { auraCmd(cmd, arg); renderPanel(); renderSide(); syncMode(true); return; }
   if (cmd === 'box') { openBox(+arg); syncMode(true); renderSide(); return; }
   if (cmd === 'goto') { openPanel(arg); return; }
   if (cmd === 'ctab') { renderPanel.ctab = arg; renderPanel(); return; }
@@ -10590,6 +10782,7 @@ function drawPet(t, dt) {
   ctx.translate(x, pivY); ctx.rotate(tilt); ctx.scale(sx * (2 - sy) * shrink, sy * shrink); ctx.translate(-x, -pivY);
   ctx.globalAlpha = fade;
   if (fade > 0.02) {
+    drawAura(meta.wear.aura, x, cy, ry, Rg, t, 0);
     if (s.variant && VARIANT[s.variant]) ctx.filter = VARIANT[s.variant].filter;
     drawCreature({ x, cy, rx, ry, R: Rg, gy: GROUND, sp, def, t, md, look, lookY, wag, dir: pet.dir, sick: s.sick, asleep: s.asleep, hop, mo: pose, wear: meta.wear });
     ctx.filter = 'none';
@@ -11497,7 +11690,7 @@ Net.boot().catch(() => {}).then(() => { Boot.step(0.95, 'Đang dọn nhà cho b�
 
 <script>
 (() => {
-  const BUILD = '20261130094547';
+  const BUILD = '20261202113532';
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
   let newer = false;
   const check = () => fetch('version.json', { cache: 'no-store' }).then(r => r.json()).then(v => { if (v.build && v.build !== BUILD) newer = true; }).catch(() => {});
